@@ -83,3 +83,56 @@ export {
   RBC_TRACADO_2_CLOCKWISE,
   RBC_TRACADO_2_COUNTER_CLOCKWISE,
 } from './fixtures/rbc-racing';
+
+// Fase 2 — Gestão de Sessão / Endurance, Rádio Pit Wall 7s e Fila Offline-First
+export {
+  SessionManager,
+  type DriverProfile,
+  type EnduranceConfig,
+  type EnduranceStateSnapshot,
+  type ExitPitOptions,
+  type PitStopRecord,
+  type SessionConfig,
+  type SessionEvent,
+  type SessionLapRecord,
+  type SessionMode,
+  type SessionSnapshot,
+  type SessionStatus,
+  type SessionStepResult,
+  type StintRecord,
+} from './session';
+
+export {
+  PIT_MESSAGE_PRESET_LABELS,
+  PIT_MESSAGE_TTL_MS,
+  acknowledgePitMessage,
+  createPitMessage,
+  getActiveBannerMessage,
+  getRemainingBannerMs,
+  isPitMessageActive,
+  type ActiveBannerOptions,
+  type CreatePitMessageInput,
+  type PitMessage,
+  type PitMessagePreset,
+  type PitMessagePriority,
+} from './radio';
+
+export {
+  DEFAULT_SYNC_BASE_BACKOFF_MS,
+  DEFAULT_SYNC_MAX_ATTEMPTS,
+  DEFAULT_SYNC_MAX_BACKOFF_MS,
+  InMemoryTelemetryStorageAdapter,
+  SyncQueueManager,
+  type EnqueueEventInput,
+  type EnqueueResult,
+  type ListOutboxEventsFilter,
+  type OutboxEvent,
+  type SyncDrainOptions,
+  type SyncDrainResult,
+  type SyncEventType,
+  type SyncItemStatus,
+  type SyncQueueManagerOptions,
+  type SyncQueueStats,
+  type SyncTransport,
+  type TelemetryStorageAdapter,
+} from './sync';

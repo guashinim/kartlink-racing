@@ -24,6 +24,9 @@ kartlink-racing/
 │       │   ├── track-config.ts      # Resolução de sessão (CLOCKWISE / COUNTER_CLOCKWISE) sem duplicar coordenadas
 │       │   ├── timingEngine.ts      # Máquina de estados de voltas, S1/S2, deltas e volta teórica ideal
 │       │   ├── paceEstimator.ts     # Estatística de ritmo, regressão linear e projeção de endurance
+│       │   ├── session/             # Modos PRACTICE_SPRINT / ENDURANCE, SessionManager e gestão de stints/pit stops
+│       │   ├── radio/               # Protocolo de mensagens Pit Wall <-> Piloto (banner temporário de 7 s)
+│       │   ├── sync/                # Fila offline-first idempotente (OutboxQueue / SyncQueueManager) e storage adapter
 │       │   ├── fixtures/            # Catálogo de variantes calibradas (ex.: RBC Racing T1 e T2)
 │       │   ├── tracks/              # Presets legados compatíveis com a Fase 1
 │       │   └── index.ts             # Ponto de entrada público do pacote
@@ -31,6 +34,9 @@ kartlink-racing/
 │       ├── tsconfig.json
 │       ├── tsconfig.build.json
 │       └── vitest.config.ts
+├── supabase/
+│   └── migrations/
+│       └── 001_initial_schema.sql   # Schema PostgreSQL + Realtime + RLS (tracks, variants, sessions, stints, laps, pit_messages)
 ├── apps/                        # (Futuro — Fases 3 e 4)
 │   ├── mobile/                  # App do piloto (React Native / Expo, foco Android)
 │   └── pitwall/                 # Painel web da equipe (React + Vite)
@@ -94,6 +100,18 @@ Sobre uma janela móvel das últimas $N$ voltas válidas (com filtro opcional de
   onde a inclinação $b$ ($\text{ms/volta}$) indica se o piloto está melhorando ($b < 0$), estável ($b \approx 0$) ou sofrendo desgaste/queda de ritmo ($b > 0$);
 - **Projeção de Endurance:** dado o tempo restante de corrida ou stint (`remainingDurationMs`), estima quantas voltas ainda serão completadas e o tempo projetado para atingir uma meta de voltas.
 
+### 3.5 Gestão de Sessão, Rádio Pit Wall (7 s) e Sincronização Offline-First (Fase 2)
+
+- **Gestão de Sessão e Endurance (`packages/core/src/session/`):**
+  - `SessionManager` unifica `TimingEngine` + `paceEstimator` para operar em **`PRACTICE_SPRINT`** (foco em ritmo, S1/S2 e volta ideal) e **`ENDURANCE`** (controle de stints, piloto ativo, janela de pit stop, contagem regressiva e histórico de trocas).
+  - Ao registrar entrada/saída de box (`enterPit` / `exitPit`), o cronômetro do stint é reiniciado para o novo piloto sem perder o histórico acumulado da equipe, e as voltas afetadas são marcadas automaticamente como `isInLap` / `isOutLap` (`isPitLap = true`, `isValidForPace = false`) para não contaminar o cálculo de *pace* limpo.
+- **Protocolo Pit Wall ↔ Piloto (`packages/core/src/radio/`):**
+  - Presets rápidos (`BOX_THIS_LAP`, `PUSH_NOW`, `SAVE_FUEL`, `GAP_INFO`, `TRAFFIC`, `CUSTOM_TEXT`) com ciclo de vida padrão semi-aberto $[t, t + 7000\text{ ms})$ (`PIT_MESSAGE_TTL_MS = 7000`).
+  - `getActiveBannerMessage(messages, currentTimestampMs)` expira mensagens automaticamente em $t + 7000\text{ ms}$ e prioriza `URGENT` sobre `NORMAL` (desempatando pela mensagem mais recente).
+- **Persistência Offline-First e Supabase (`packages/core/src/sync/` + `supabase/migrations/`):**
+  - `SyncQueueManager` grava todos os eventos localmente primeiro via `TelemetryStorageAdapter`, garante idempotência por `eventId` (UUID), drena em ordem estritamente cronológica ao reconectar e aplica retry com *backoff* exponencial (`PENDING | SYNCED | FAILED`).
+  - `supabase/migrations/001_initial_schema.sql` modela `tracks`, `track_variants`, `sessions` (com `pairing_code` curto), `stints`, `laps` (com `s1_ms`, `s2_ms`, `lap_time_ms`, `is_valid`, `is_pit_lap` e `client_event_id` único) e `pit_messages`, com RLS habilitado e políticas de desenvolvimento comentadas.
+
 ---
 
 ## 4. Roadmap Completo (Fases 0 a 7)
@@ -103,7 +121,7 @@ Sobre uma janela móvel das últimas $N$ voltas válidas (com filtro opcional de
 | **Fase 0** | Fundação do Monorepositório e Git | `npm workspaces`, TypeScript estrito, Vitest, `docs/ARCHITECTURE.md`, `.gitignore`, commit inicial. | **Concluída** |
 | **Fase 1** | Motor GPS, Cronometragem e Pace (`packages/core`) | Geometria ENU, interseção orientada com interpolação $\alpha \in [0, 1]$, máquina de estados 2 setores (normal/invertido), estimador estatístico de pace/endurance e suíte completa de testes unitários. | **Concluída** |
 | **Fase 1.5** | Múltiplos Traçados, Sentidos Horário/Anti-horário e Calibrador GPS | Separação `TrackDefinition` / `TrackVariant` / `TrackConfiguration`, `resolveTrackSessionConfig` com inversão automática de `validDirection`, `createGateFromCenterPoint` (16 m transversal) e fixtures multi-variantes do RBC Racing (`RBC_TRACADO_1` e `RBC_TRACADO_2`). | **Concluída** |
-| **Fase 2** | Catálogo de Pistas e Simulador de Replay | Calibração fina das coordenadas reais dos traçados do RBC Racing, importador/replay de arquivos GPX/CSV gravados em pista e filtro de qualidade GPS (HDOP/precisão/velocidade). | Planejada |
+| **Fase 2** | Contratos de Domínio, Rádio 7 s, Offline-First e Schema Supabase | `SessionManager` (`PRACTICE_SPRINT` / `ENDURANCE` com stints e `inLap`/`outLap`), protocolo Pit Wall 7 s (`getActiveBannerMessage`), fila `SyncQueueManager` idempotente com backoff e `supabase/migrations/001_initial_schema.sql`. | **Concluída** |
 | **Fase 3** | App do Piloto (`apps/mobile`) | React Native + Expo (foco Android), interface de alto contraste em **4 quadrantes** (tempo atual/última volta, delta/melhor, setores S1/S2, stint/pace), overlay de mensagens da equipe com exibição temporária de **7 segundos** e suporte a GPS interno/Bluetooth externo (5–10 Hz). | Planejada |
 | **Fase 4** | Painel da Equipe (`apps/pitwall`) | Aplicação web React + Vite para o muro/box: telemetria ao vivo, tabela de voltas/setores, gráfico de tendência de pace, gestão de janela de stints/troca de pilotos e envio de mensagens rápidas para o piloto. | Planejada |
 | **Fase 5** | Camada de Comunicação em Tempo Real e Offline-First | Protocolo leve de sincronização (WebSockets / Supabase Realtime ou servidor leve), tolerância a queda de 4G/5G na pista com fila local e sincronização automática ao reconectar. | Planejada |
