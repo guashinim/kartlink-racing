@@ -98,7 +98,7 @@ Sobre uma janela móvel das últimas $N$ voltas válidas (com filtro opcional de
 | Fase | Nome | Escopo Principal | Status |
 | :--- | :--- | :--- | :--- |
 | **Fase 0** | Fundação do Monorepositório e Git | `npm workspaces`, TypeScript estrito, Vitest, `docs/ARCHITECTURE.md`, `.gitignore`, commit inicial. | **Concluída** |
-| **Fase 1** | Motor GPS, Cronometragem e Pace (`packages/core`) | Geometria ENU, interseção orientada com interpolação $\alpha \in [0, 1]$, máquina de estados 2 setores (normal/invertido), estimador estatístico de pace/endurance e suíte completa de testes unitários. | **Em andamento** |
+| **Fase 1** | Motor GPS, Cronometragem e Pace (`packages/core`) | Geometria ENU, interseção orientada com interpolação $\alpha \in [0, 1]$, máquina de estados 2 setores (normal/invertido), estimador estatístico de pace/endurance e suíte completa de testes unitários. | **Concluída** |
 | **Fase 2** | Catálogo de Pistas e Simulador de Replay | Calibração fina das coordenadas reais dos traçados do RBC Racing, importador/replay de arquivos GPX/CSV gravados em pista e filtro de qualidade GPS (HDOP/precisão/velocidade). | Planejada |
 | **Fase 3** | App do Piloto (`apps/mobile`) | React Native + Expo (foco Android), interface de alto contraste em **4 quadrantes** (tempo atual/última volta, delta/melhor, setores S1/S2, stint/pace), overlay de mensagens da equipe com exibição temporária de **7 segundos** e suporte a GPS interno/Bluetooth externo (5–10 Hz). | Planejada |
 | **Fase 4** | Painel da Equipe (`apps/pitwall`) | Aplicação web React + Vite para o muro/box: telemetria ao vivo, tabela de voltas/setores, gráfico de tendência de pace, gestão de janela de stints/troca de pilotos e envio de mensagens rápidas para o piloto. | Planejada |
