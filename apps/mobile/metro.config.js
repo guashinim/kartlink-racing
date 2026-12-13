@@ -6,15 +6,17 @@ const monorepoRoot = path.resolve(projectRoot, '../..');
 
 const config = getDefaultConfig(projectRoot);
 
-// Monitora o monorepositório inteiro para hot-reload de @kartlink/core (packages/core)
-config.watchFolders = [monorepoRoot];
+// Preserva os defaults de monorepositório do Expo SDK 52+ e garante monitoramento do root (@kartlink/core)
+const defaultWatchFolders = config.watchFolders ?? [];
+config.watchFolders = Array.from(new Set([...defaultWatchFolders, monorepoRoot]));
 
-// Resolve dependências tanto no workspace do app quanto no root do monorepositório
-config.resolver.nodeModulesPaths = [
-  path.resolve(projectRoot, 'node_modules'),
-  path.resolve(monorepoRoot, 'node_modules'),
-];
-
-config.resolver.disableHierarchicalLookup = false;
+const defaultNodeModulesPaths = config.resolver.nodeModulesPaths ?? [];
+config.resolver.nodeModulesPaths = Array.from(
+  new Set([
+    ...defaultNodeModulesPaths,
+    path.resolve(projectRoot, 'node_modules'),
+    path.resolve(monorepoRoot, 'node_modules'),
+  ]),
+);
 
 module.exports = config;
