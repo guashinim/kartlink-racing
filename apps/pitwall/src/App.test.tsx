@@ -135,4 +135,42 @@ describe('Pit Wall Web Dashboard (apps/pitwall)', () => {
     expect(root.findAllByProps({ 'data-testid': 'active-pilot-banner' })).toHaveLength(0);
     expect(root.findByProps({ 'data-testid': 'no-active-pilot-banner' })).toBeDefined();
   });
+
+  it('exporta a sessão em CSV (Excel) e JSON estruturado ao clicar nos botões do Pit Wall', () => {
+    const adapter = new LocalSimulatorAdapter({
+      enableLiveTimer: false,
+      initialMode: 'ENDURANCE',
+      pairingCode: 'RBC-428',
+    });
+
+    const exported: Array<{ filename: string; content: string; mimeType: string }> = [];
+    let renderer!: TestRenderer.ReactTestRenderer;
+    act(() => {
+      renderer = TestRenderer.create(
+        <App
+          adapter={adapter}
+          onExportFile={(filename, content, mimeType) => {
+            exported.push({ filename, content, mimeType });
+          }}
+        />,
+      );
+    });
+
+    act(() => {
+      (renderer.root.findByProps({ 'data-testid': 'export-csv-btn' }).props.onClick as () => void)();
+      (renderer.root.findByProps({ 'data-testid': 'export-json-btn' }).props.onClick as () => void)();
+    });
+
+    expect(exported).toHaveLength(2);
+    expect(exported[0]!.filename).toBe('kartlink-rbc-428-voltas.csv');
+    expect(exported[0]!.content).toContain('Volta;Piloto_Stint;Setor_1_s;Setor_2_s');
+    expect(exported[0]!.content).toContain('IN_LAP');
+    expect(exported[0]!.content).toContain('OUT_LAP');
+
+    expect(exported[1]!.filename).toBe('kartlink-rbc-428-telemetria.json');
+    const parsed = JSON.parse(exported[1]!.content) as Record<string, any>;
+    expect(parsed.track.direction).toBe('CLOCKWISE');
+    expect(parsed.session.pairingCode).toBe('RBC-428');
+    expect(parsed.laps.length).toBeGreaterThanOrEqual(8);
+  });
 });

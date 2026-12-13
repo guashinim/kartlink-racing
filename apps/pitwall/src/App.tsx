@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { exportSessionToCsv, exportSessionToJson } from '@kartlink/core';
 import { EnduranceControlPanel } from './components/EnduranceControlPanel';
 import { KpiCardsRow } from './components/KpiCardsRow';
 import { LapHistoryPanel } from './components/LapHistoryPanel';
@@ -11,12 +12,29 @@ import {
   hasSupabaseEnvConfig,
 } from './services/supabase-realtime-adapter';
 
+function triggerTextFileDownload(filename: string, content: string, mimeType: string): void {
+  if (typeof document === 'undefined' || typeof URL === 'undefined') {
+    return;
+  }
+  const blob = new Blob([content], { type: mimeType });
+  const objectUrl = URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  link.href = objectUrl;
+  link.download = filename;
+  document.body.appendChild(link);
+  link.click();
+  document.body.removeChild(link);
+  URL.revokeObjectURL(objectUrl);
+}
+
 export interface PitWallAppProps {
   /** Injeção opcional de adaptador para testes determinísticos ou integrações customizadas. */
   readonly adapter?: PitWallDataAdapter;
+  /** Callback opcional de exportação para inspeção em testes automatizados. */
+  readonly onExportFile?: (filename: string, content: string, mimeType: string) => void;
 }
 
-export const App: React.FC<PitWallAppProps> = ({ adapter: injectedAdapter }) => {
+export const App: React.FC<PitWallAppProps> = ({ adapter: injectedAdapter, onExportFile }) => {
   const adapterRef = useRef<PitWallDataAdapter | null>(injectedAdapter ?? null);
   const unsubscribeRef = useRef<(() => void) | null>(null);
   if (adapterRef.current === null) {
@@ -132,6 +150,34 @@ export const App: React.FC<PitWallAppProps> = ({ adapter: injectedAdapter }) => 
     }
   };
 
+  const handleExportCsv = () => {
+    const csv = exportSessionToCsv(state.snapshot, { delimiter: ';', includeBom: true });
+    const filename = `kartlink-${(state.pairingCode || 'sessao').toLowerCase()}-voltas.csv`;
+    const mimeType = 'text/csv;charset=utf-8';
+    if (onExportFile) {
+      onExportFile(filename, csv, mimeType);
+    } else {
+      triggerTextFileDownload(filename, csv, mimeType);
+    }
+  };
+
+  const handleExportJson = () => {
+    const json = exportSessionToJson({
+      snapshot: state.snapshot,
+      track: state.trackConfig,
+      variant: state.variant,
+      messages: state.messages,
+      exportedAtMs: state.currentTimestampMs,
+    });
+    const filename = `kartlink-${(state.pairingCode || 'sessao').toLowerCase()}-telemetria.json`;
+    const mimeType = 'application/json;charset=utf-8';
+    if (onExportFile) {
+      onExportFile(filename, json, mimeType);
+    } else {
+      triggerTextFileDownload(filename, json, mimeType);
+    }
+  };
+
   return (
     <div className="min-h-screen bg-[#09090B] text-zinc-50">
       <SessionConnectBar
@@ -172,6 +218,8 @@ export const App: React.FC<PitWallAppProps> = ({ adapter: injectedAdapter }) => 
               bestSector1Ms={state.snapshot.timing.bestSector1Ms}
               bestSector2Ms={state.snapshot.timing.bestSector2Ms}
               theoreticalBestLapMs={state.snapshot.timing.theoreticalBestLapMs}
+              onExportCsv={handleExportCsv}
+              onExportJson={handleExportJson}
             />
           </div>
 

@@ -8,7 +8,7 @@ Este guia explica passo a passo como gerar o arquivo **`.apk` instalável** do *
 
 - **Conta gratuita na Expo:** crie em [https://expo.dev/signup](https://expo.dev/signup).
 - **Terminal no seu MacBook** dentro da pasta do projeto (`kartlink-racing`).
-- *(Opcional)* Se quiser testar sincronização em tempo real com o Pit Wall, siga antes o [docs/SUPABASE_SETUP.md](file:///Users/raidhoconsultoria/Library/CloudStorage/OneDrive-Pessoal/Carro/kart/Antigravity/docs/SUPABASE_SETUP.md). Caso contrário, o `.apk` funciona **100% offline/standalone** com GPS real e com o simulador RBC embutido!
+- *(Opcional)* Se quiser testar sincronização em tempo real com o Pit Wall, siga antes o [docs/SUPABASE_SETUP.md](SUPABASE_SETUP.md). Caso contrário, o `.apk` funciona **100% offline/standalone** com GPS real e com o simulador RBC embutido!
 
 ---
 
@@ -59,7 +59,7 @@ npx eas-cli build -p android --profile preview
 O que acontece automaticamente:
 1. O EAS compacta o monorepositório, instala os workspaces e executa o hook `eas-build-post-install` (que compila `@kartlink/core` antes do empacotamento Android).
 2. Se for o primeiro build Android do projeto, o EAS perguntará **"Generate a new Android Keystore?"** — responda **Yes (`y`)** (a Expo gerencia a chave gratuitamente para você).
-3. O build roda nos servidores gratuitos da Expo (~5 a 12 minutos na fila gratuita) usando o perfil `preview` configurado em [eas.json](file:///Users/raidhoconsultoria/Library/CloudStorage/OneDrive-Pessoal/Carro/kart/Antigravity/apps/mobile/eas.json) (`"buildType": "apk"`).
+3. O build roda nos servidores gratuitos da Expo (~5 a 12 minutos na fila gratuita) usando o perfil `preview` configurado em [apps/mobile/eas.json](../apps/mobile/eas.json) (`"buildType": "apk"`).
 4. Ao terminar, o terminal exibe um **link direto de download** e um **QR Code** para o arquivo `.apk`.
 
 ---

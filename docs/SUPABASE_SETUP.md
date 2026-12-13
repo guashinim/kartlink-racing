@@ -22,7 +22,7 @@ Este guia explica passo a passo como conectar o **App do Piloto (`apps/mobile`)*
 
 1. No menu lateral esquerdo do painel do Supabase, clique em **SQL Editor**.
 2. Clique em **+ New query**.
-3. Abra o arquivo [001_initial_schema.sql](file:///Users/raidhoconsultoria/Library/CloudStorage/OneDrive-Pessoal/Carro/kart/Antigravity/supabase/migrations/001_initial_schema.sql) deste repositório e copie todo o conteúdo para o SQL Editor.
+3. Abra o arquivo [supabase/migrations/001_initial_schema.sql](../supabase/migrations/001_initial_schema.sql) deste repositório e copie todo o conteúdo para o SQL Editor.
 4. **Antes de clicar em Run**, descomente os dois blocos finais (seções **7** e **8**) para ativar o Realtime e as políticas de desenvolvimento:
    - Remova `-- ` da instrução `ALTER PUBLICATION supabase_realtime ADD TABLE ...` (seção 7).
    - Remova `-- ` das políticas `CREATE POLICY "dev_..."` (seção 8) enquanto estiver em desenvolvimento/testes de pista.
@@ -53,21 +53,21 @@ Para garantir que as voltas do celular apareçam instantaneamente no Pit Wall e 
    - **Project URL** (ex.: `https://xxxxxxxxxxxx.supabase.co`)
    - **Project API keys → `anon` `public`** (chave pública segura para uso em clientes com RLS)
 
-3. Crie o arquivo `apps/pitwall/.env` (copiando o modelo [apps/pitwall/.env.example](file:///Users/raidhoconsultoria/Library/CloudStorage/OneDrive-Pessoal/Carro/kart/Antigravity/apps/pitwall/.env.example)):
+3. Crie o arquivo `apps/pitwall/.env` (copiando o modelo [apps/pitwall/.env.example](../apps/pitwall/.env.example)):
 
 ```env
 VITE_SUPABASE_URL=https://SEU-PROJETO.supabase.co
 VITE_SUPABASE_ANON_KEY=SUA_CHAVE_ANON_PUBLICA
 ```
 
-4. Crie o arquivo `apps/mobile/.env` (copiando o modelo [apps/mobile/.env.example](file:///Users/raidhoconsultoria/Library/CloudStorage/OneDrive-Pessoal/Carro/kart/Antigravity/apps/mobile/.env.example)):
+4. Crie o arquivo `apps/mobile/.env` (copiando o modelo [apps/mobile/.env.example](../apps/mobile/.env.example)):
 
 ```env
 EXPO_PUBLIC_SUPABASE_URL=https://SEU-PROJETO.supabase.co
 EXPO_PUBLIC_SUPABASE_ANON_KEY=SUA_CHAVE_ANON_PUBLICA
 ```
 
-> **Segurança:** O arquivo [.gitignore](file:///Users/raidhoconsultoria/Library/CloudStorage/OneDrive-Pessoal/Carro/kart/Antigravity/.gitignore) na raiz já ignora `.env` e `.env.local` para que suas chaves nunca sejam enviadas acidentalmente para o Git/GitHub.
+> **Segurança:** O arquivo [.gitignore](../.gitignore) na raiz já ignora `.env` e `.env.local` para que suas chaves nunca sejam enviadas acidentalmente para o Git/GitHub.
 
 ---
 

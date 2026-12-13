@@ -1,5 +1,5 @@
 import React from 'react';
-import { LineChart } from 'lucide-react';
+import { Download, FileJson, LineChart } from 'lucide-react';
 import type { PaceEstimate, SessionLapRecord } from '@kartlink/core';
 import { formatDelta, formatLapTime, formatSectorTime } from '../utils/formatters';
 
@@ -11,6 +11,8 @@ export interface LapHistoryPanelProps {
   readonly bestSector1Ms: number | null;
   readonly bestSector2Ms: number | null;
   readonly theoreticalBestLapMs: number | null;
+  readonly onExportCsv?: () => void;
+  readonly onExportJson?: () => void;
 }
 
 /**
@@ -197,6 +199,8 @@ export const LapHistoryPanel: React.FC<LapHistoryPanelProps> = ({
   bestSector1Ms,
   bestSector2Ms,
   theoreticalBestLapMs,
+  onExportCsv,
+  onExportJson,
 }) => {
   const reversedLaps = [...laps].reverse();
 
@@ -210,7 +214,7 @@ export const LapHistoryPanel: React.FC<LapHistoryPanelProps> = ({
           </h2>
         </div>
 
-        <div className="flex items-center gap-3 text-[11px] font-semibold text-zinc-400">
+        <div className="flex flex-wrap items-center gap-2.5 text-[11px] font-semibold text-zinc-400">
           <span className="inline-flex items-center gap-1.5">
             <span className="h-2 w-2 rounded-full bg-cyan-400" /> Voltas limpas
           </span>
@@ -220,6 +224,30 @@ export const LapHistoryPanel: React.FC<LapHistoryPanelProps> = ({
           <span className="inline-flex items-center gap-1.5">
             <span className="h-0.5 w-3 bg-emerald-400" /> Ideal Lap
           </span>
+
+          {onExportCsv ? (
+            <button
+              data-testid="export-csv-btn"
+              type="button"
+              onClick={onExportCsv}
+              className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-500/40 bg-emerald-500/10 px-2.5 py-1 text-[11px] font-bold text-emerald-300 transition hover:bg-emerald-500/20"
+            >
+              <Download className="h-3.5 w-3.5" />
+              Exportar CSV (Excel)
+            </button>
+          ) : null}
+
+          {onExportJson ? (
+            <button
+              data-testid="export-json-btn"
+              type="button"
+              onClick={onExportJson}
+              className="inline-flex items-center gap-1.5 rounded-lg border border-zinc-700 bg-zinc-800/80 px-2.5 py-1 text-[11px] font-bold text-zinc-200 transition hover:border-zinc-500 hover:bg-zinc-700"
+            >
+              <FileJson className="h-3.5 w-3.5" />
+              Exportar JSON
+            </button>
+          ) : null}
         </div>
       </div>
 

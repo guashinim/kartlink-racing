@@ -1,0 +1,37 @@
+name: KartLink Racing CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  verify:
+    name: Build, Typecheck & Unit Tests
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js LTS
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build @kartlink/core
+        run: npm run build
+
+      - name: Strict TypeScript typecheck (all workspaces)
+        run: npm run typecheck
+
+      - name: Run full Vitest suite (core + mobile + pitwall)
+        run: npm test
+
+      - name: Build Pit Wall web bundle
+        run: npm run pitwall:build

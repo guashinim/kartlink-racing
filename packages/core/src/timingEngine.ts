@@ -1,4 +1,9 @@
-import { detectGateCrossing, isValidCoordinate, isWithinTrackBounds } from './geometry';
+import { detectGateCrossing, isWithinTrackBounds } from './geometry';
+import {
+  filterGpsSample,
+  type GpsFilterRejectionReason,
+  type GpsSignalFilterOptions,
+} from './gps/signal-filter';
 import { isTrackConfiguration, toTrackLayout } from './track-config';
 import type {
   GateCrossing,
@@ -21,14 +26,21 @@ export interface TimingEngineOptions {
   readonly enforceBoundingBox?: boolean;
   /**
    * Precisão máxima aceita do GPS em metros. Amostras piores que este valor são descartadas.
-   * Padrão: undefined (sem filtro).
+   * Padrão: 15 m (via `filterGpsSample`).
    */
   readonly maxAccuracyMeters?: number;
+  /**
+   * Configuração do filtro físico de integridade GPS (velocidade máxima, aceleração e acurácia).
+   * Passe `false` para desativar a filtragem física de velocidade/aceleração.
+   */
+  readonly signalFilter?: GpsSignalFilterOptions | false;
 }
 
 export interface TimingStepResult {
-  /** Indica se a amostra foi aceita pelo motor (falso se inválida ou fora de ordem temporal). */
+  /** Indica se a amostra foi aceita pelo motor (falso se inválida, imprecisa ou salto espúrio). */
   readonly accepted: boolean;
+  /** Motivo da rejeição quando `accepted === false`. */
+  readonly rejectionReason?: GpsFilterRejectionReason | 'OUT_OF_BOUNDS';
   /** Eventos gerados nesta transição (início de volta, fechamento de S1 ou volta completa). */
   readonly events: readonly TimingEvent[];
   /** Estado consolidado da sessão após processar esta amostra. */
@@ -56,6 +68,7 @@ export class TimingEngine {
 
   private phase: TimingPhase = 'WAITING_START';
   private previousSample: GpsSample | null = null;
+  private lastAcceptedSpeedMps: number | null = null;
   private currentLapNumber = 0;
   private currentLapStartMs: number | null = null;
   private currentSector1Ms: number | null = null;
@@ -85,6 +98,7 @@ export class TimingEngine {
   public reset(): void {
     this.phase = 'WAITING_START';
     this.previousSample = null;
+    this.lastAcceptedSpeedMps = null;
     this.currentLapNumber = 0;
     this.currentLapStartMs = null;
     this.currentSector1Ms = null;
@@ -99,9 +113,11 @@ export class TimingEngine {
    * Processa uma nova amostra GPS do fluxo contínuo de telemetria.
    */
   public processSample(sample: GpsSample): TimingStepResult {
-    if (!this.isSampleEligible(sample)) {
+    const eligibility = this.evaluateSampleEligibility(sample);
+    if (!eligibility.accepted) {
       return {
         accepted: false,
+        ...(eligibility.reason ? { rejectionReason: eligibility.reason } : {}),
         events: [],
         snapshot: this.getSnapshot(),
       };
@@ -114,6 +130,9 @@ export class TimingEngine {
     }
 
     this.previousSample = sample;
+    if (eligibility.impliedSpeedMps !== null) {
+      this.lastAcceptedSpeedMps = eligibility.impliedSpeedMps;
+    }
 
     return {
       accepted: true,
@@ -166,28 +185,47 @@ export class TimingEngine {
     };
   }
 
-  private isSampleEligible(sample: GpsSample): boolean {
-    if (!isValidCoordinate(sample) || !Number.isFinite(sample.timestampMs)) {
-      return false;
-    }
+  private evaluateSampleEligibility(sample: GpsSample): {
+    readonly accepted: boolean;
+    readonly reason?: GpsFilterRejectionReason | 'OUT_OF_BOUNDS';
+    readonly impliedSpeedMps: number | null;
+  } {
+    const filterConfig: GpsSignalFilterOptions =
+      this.options.signalFilter === false
+        ? {
+            maxAccuracyMeters: this.options.maxAccuracyMeters ?? Number.POSITIVE_INFINITY,
+            maxSpeedKmh: Number.POSITIVE_INFINITY,
+            maxLongitudinalAccelMps2: null,
+          }
+        : {
+            ...(this.options.signalFilter ?? {}),
+            ...(this.options.maxAccuracyMeters !== undefined
+              ? { maxAccuracyMeters: this.options.maxAccuracyMeters }
+              : {}),
+            previousSpeedMps: this.lastAcceptedSpeedMps,
+          };
 
-    if (this.previousSample !== null && sample.timestampMs <= this.previousSample.timestampMs) {
-      return false;
-    }
-
-    if (
-      this.options.maxAccuracyMeters !== undefined &&
-      sample.accuracyMeters !== undefined &&
-      sample.accuracyMeters > this.options.maxAccuracyMeters
-    ) {
-      return false;
+    const filterResult = filterGpsSample(this.previousSample, sample, filterConfig);
+    if (!filterResult.accepted) {
+      return {
+        accepted: false,
+        reason: filterResult.reason,
+        impliedSpeedMps: null,
+      };
     }
 
     if (this.options.enforceBoundingBox && !isWithinTrackBounds(sample, this.layout)) {
-      return false;
+      return {
+        accepted: false,
+        reason: 'OUT_OF_BOUNDS',
+        impliedSpeedMps: null,
+      };
     }
 
-    return true;
+    return {
+      accepted: true,
+      impliedSpeedMps: filterResult.impliedSpeedMps,
+    };
   }
 
   private evaluateSegment(

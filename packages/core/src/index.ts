@@ -143,3 +143,26 @@ export {
   type SyncTransport,
   type TelemetryStorageAdapter,
 } from './sync';
+
+// Fase 7 — Filtro de Ruído/Outliers GPS e Exportador de Sessões (CSV / JSON)
+export {
+  DEFAULT_MAX_GPS_ACCURACY_METERS,
+  DEFAULT_MAX_KART_SPEED_KMH,
+  DEFAULT_MAX_LONGITUDINAL_ACCEL_MPS2,
+  filterGpsSample,
+  type GpsFilterRejectionReason,
+  type GpsFilterResult,
+  type GpsSignalFilterOptions,
+} from './gps';
+
+export {
+  SESSION_CSV_HEADERS,
+  exportSessionToCsv,
+  exportSessionToJson,
+  resolveExportedLapType,
+  type CsvDelimiter,
+  type ExportCsvOptions,
+  type ExportJsonOptions,
+  type ExportedLapType,
+  type SessionExportPayloadInput,
+} from './export';
