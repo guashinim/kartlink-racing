@@ -45,6 +45,20 @@ export function projectToLocalMeters(coord: GeoCoordinate, origin: GeoCoordinate
 }
 
 /**
+ * Operação inversa de `projectToLocalMeters`: converte um deslocamento local ENU (metros)
+ * a partir de `origin` de volta para uma coordenada geográfica WGS84 (lat, lon).
+ */
+export function unprojectFromLocalMeters(point: Point2D, origin: GeoCoordinate): GeoCoordinate {
+  const originLatRad = origin.lat * DEG_TO_RAD;
+  const cosLat = Math.max(Math.abs(Math.cos(originLatRad)), 1e-6);
+
+  const lat = origin.lat + (point.y / EARTH_RADIUS_METERS) / DEG_TO_RAD;
+  const lon = origin.lon + (point.x / (EARTH_RADIUS_METERS * cosLat)) / DEG_TO_RAD;
+
+  return { lat, lon };
+}
+
+/**
  * Calcula a distância euclidiana aproximada em metros entre duas coordenadas próximas
  * usando projeção local centrada no ponto médio.
  */
@@ -87,7 +101,10 @@ export function isWithinBoundingBox(
 /**
  * Verifica se uma coordenada pertence aos limites da pista considerando a tolerância configurada.
  */
-export function isWithinTrackBounds(coord: GeoCoordinate, layout: TrackLayout): boolean {
+export function isWithinTrackBounds(
+  coord: GeoCoordinate,
+  layout: Pick<TrackLayout, 'boundingBox' | 'gateToleranceMeters'>,
+): boolean {
   return isWithinBoundingBox(coord, layout.boundingBox, layout.gateToleranceMeters);
 }
 
@@ -118,6 +135,19 @@ export function computeGateNormal(
   origin: GeoCoordinate,
   direction: TrackDirection = 'normal',
 ): Point2D {
+  const sign = direction === 'normal' ? 1 : -1;
+
+  if (gate.validDirection !== undefined) {
+    const dirLen = Math.hypot(gate.validDirection.x, gate.validDirection.y);
+    if (dirLen <= GEOMETRY_EPSILON) {
+      throw new Error(`Invalid timing gate "${gate.id}": validDirection cannot be zero vector.`);
+    }
+    return {
+      x: (sign * gate.validDirection.x) / dirLen,
+      y: (sign * gate.validDirection.y) / dirLen,
+    };
+  }
+
   const a = projectToLocalMeters(gate.pointA, origin);
   const b = projectToLocalMeters(gate.pointB, origin);
   const gx = b.x - a.x;
@@ -128,7 +158,6 @@ export function computeGateNormal(
     throw new Error(`Invalid timing gate "${gate.id}": pointA and pointB must be distinct.`);
   }
 
-  const sign = direction === 'normal' ? 1 : -1;
   return {
     x: (sign * -gy) / length,
     y: (sign * gx) / length,
@@ -212,9 +241,21 @@ export function detectGateCrossing(
   };
   const g: Point2D = { x: gateB.x - gateA.x, y: gateB.y - gateA.y };
 
-  // Verifica direção de passagem usando a normal do pórtico
+  // Verifica direção de passagem usando a normal do pórtico (respeitando validDirection explícito se houver)
   const sign = direction === 'normal' ? 1 : -1;
-  const normal: Point2D = { x: sign * -uy, y: sign * ux };
+  let normal: Point2D;
+  if (gate.validDirection !== undefined) {
+    const dirLen = Math.hypot(gate.validDirection.x, gate.validDirection.y);
+    if (dirLen <= GEOMETRY_EPSILON) {
+      return null;
+    }
+    normal = {
+      x: (sign * gate.validDirection.x) / dirLen,
+      y: (sign * gate.validDirection.y) / dirLen,
+    };
+  } else {
+    normal = { x: sign * -uy, y: sign * ux };
+  }
   const alignmentCosine = dot2D(d, normal) / travelDistanceMeters;
 
   if (alignmentCosine <= Math.max(0, minAlignmentCosine)) {

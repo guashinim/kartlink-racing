@@ -6,6 +6,9 @@ export interface GeoCoordinate {
   readonly lon: number;
 }
 
+/** Alias semântico para coordenada geográfica WGS84. */
+export type GeoPoint = GeoCoordinate;
+
 /**
  * Ponto projetado no plano cartesiano local ENU (East-North-Up) em metros.
  * - x: deslocamento para Leste (+) / Oeste (-)
@@ -29,27 +32,59 @@ export interface GpsSample extends GeoCoordinate {
 }
 
 /**
- * Sentido de operação de um traçado no kartódromo.
+ * Sentido relativo de operação de um traçado (compatível com a Fase 1).
  */
 export type TrackDirection = 'normal' | 'reverse';
+
+/**
+ * Sentido de rotação da sessão no kartódromo (horário ou anti-horário).
+ */
+export type SessionDirection = 'CLOCKWISE' | 'COUNTER_CLOCKWISE';
+
+/**
+ * Papel semântico de um pórtico na cronometragem em 2 setores.
+ */
+export type GateRole = 'FINISH_LINE' | 'SECTOR_1_SPLIT';
 
 /**
  * Segmento de reta que representa um pórtico virtual de cronometragem
  * (linha de largada/chegada ou linha de divisão de setor).
  *
- * Convenção de orientação (olhando no sentido NORMAL da pista):
- * - `pointA`: extremidade à ESQUERDA do piloto.
- * - `pointB`: extremidade à DIREITA do piloto.
+ * Convenção de orientação (olhando no sentido válido de passagem):
+ * - `pointA` (ou `p1`): extremidade à ESQUERDA do piloto.
+ * - `pointB` (ou `p2`): extremidade à DIREITA do piloto.
  *
- * Com essa convenção, o vetor normal válido para o sentido normal é obtido pela
- * rotação de +90° (anti-horária) do vetor (pointB - pointA) no plano ENU.
- * No sentido invertido (`reverse`), o vetor normal é multiplicado por -1.
+ * Se `validDirection` for informado, ele define explicitamente o vetor normal unitário
+ * de cruzamento no plano ENU; caso contrário, o motor deriva a normal por rotação de +90°
+ * do vetor (pointB - pointA).
  */
 export interface TimingGate {
   readonly id: string;
   readonly name: string;
+  readonly role?: GateRole;
   readonly pointA: GeoCoordinate;
   readonly pointB: GeoCoordinate;
+  readonly p1?: GeoPoint;
+  readonly p2?: GeoPoint;
+  readonly validDirection?: Point2D;
+}
+
+/**
+ * Pórtico calibrado a partir de um ponto central e um rumo (heading em graus),
+ * contendo o segmento transversal `p1`–`p2` e o vetor normal unitário `validDirection`.
+ */
+export interface CalibratedGate extends TimingGate {
+  readonly center: GeoPoint;
+  /** Rumo de cruzamento válido em graus (0° = Norte, 90° = Leste, 180° = Sul, 270° = Oeste). */
+  readonly headingDeg: number;
+  /** Metade da largura total do pórtico em metros (largura total = 2 * halfWidthMeters). */
+  readonly halfWidthMeters: number;
+  /** Extremidade esquerda do pórtico (alias idêntico a `pointA`). */
+  readonly p1: GeoPoint;
+  /** Extremidade direita do pórtico (alias idêntico a `pointB`). */
+  readonly p2: GeoPoint;
+  /** Vetor unitário normal no plano ENU apontando no sentido válido de passagem. */
+  readonly validDirection: Point2D;
 }
 
 /**
@@ -60,6 +95,73 @@ export interface BoundingBox {
   readonly maxLat: number;
   readonly minLon: number;
   readonly maxLon: number;
+}
+
+/**
+ * Definição geométrica base de uma variante de traçado (ex.: "RBC - Traçado Principal"),
+ * independente do sentido ativo da sessão (horário ou anti-horário).
+ */
+export interface TrackVariant {
+  readonly id: string;
+  readonly name: string;
+  readonly venue: string;
+  readonly layoutCode: string;
+  /** Sentido em que os pórticos base foram calibrados (geralmente 'CLOCKWISE'). */
+  readonly baseDirection: SessionDirection;
+  /** Ponto de referência local usado como origem (0, 0) da projeção plana ENU. */
+  readonly origin: GeoPoint;
+  /** Pórtico base da linha de largada/chegada (`FINISH_LINE`). */
+  readonly finishLine: CalibratedGate;
+  /** Pórtico base da divisão intermediária de setores (`SECTOR_1_SPLIT`). */
+  readonly sector1Split: CalibratedGate;
+  /** Limites geográficos da variante. */
+  readonly boundingBox: BoundingBox;
+  /** Tolerância lateral adicional nas pontas do pórtico (metros). */
+  readonly gateToleranceMeters: number;
+  /** Tempo mínimo plausível de um setor (ms) para debounce. */
+  readonly minSectorTimeMs: number;
+  /** Tempo mínimo plausível de uma volta completa (ms) para debounce. */
+  readonly minLapTimeMs: number;
+}
+
+/**
+ * Definição completa de um kartódromo com múltiplas variantes de traçado.
+ */
+export interface TrackDefinition {
+  readonly id: string;
+  readonly name: string;
+  readonly city: string;
+  readonly country: string;
+  readonly defaultOrigin: GeoPoint;
+  readonly variants: readonly TrackVariant[];
+}
+
+/**
+ * Configuração ativa de uma sessão, resolvida a partir de uma `TrackVariant` e um sentido
+ * (`CLOCKWISE` ou `COUNTER_CLOCKWISE`), com vetores `validDirection` já ajustados.
+ */
+export interface TrackConfiguration {
+  readonly id: string;
+  readonly name: string;
+  readonly venue: string;
+  readonly layoutCode: string;
+  readonly variantId: string;
+  readonly variantName: string;
+  readonly baseDirection: SessionDirection;
+  readonly direction: SessionDirection;
+  /** Verdadeiro quando o sentido ativo é oposto ao `baseDirection` da variante. */
+  readonly isInverted: boolean;
+  readonly origin: GeoPoint;
+  readonly finishLine: CalibratedGate;
+  readonly sector1Split: CalibratedGate;
+  readonly gates: {
+    readonly FINISH_LINE: CalibratedGate;
+    readonly SECTOR_1_SPLIT: CalibratedGate;
+  };
+  readonly boundingBox: BoundingBox;
+  readonly gateToleranceMeters: number;
+  readonly minSectorTimeMs: number;
+  readonly minLapTimeMs: number;
 }
 
 /**
@@ -168,6 +270,8 @@ export type TimingEvent =
 export interface TimingSnapshot {
   readonly trackId: string;
   readonly direction: TrackDirection;
+  /** Sentido explícito da sessão ('CLOCKWISE' | 'COUNTER_CLOCKWISE') quando iniciado via TrackConfiguration. */
+  readonly sessionDirection?: SessionDirection;
   readonly phase: TimingPhase;
   readonly currentLapNumber: number;
   readonly currentLapStartMs: number | null;

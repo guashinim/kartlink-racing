@@ -1,11 +1,15 @@
 import { detectGateCrossing, isValidCoordinate, isWithinTrackBounds } from './geometry';
+import { isTrackConfiguration, toTrackLayout } from './track-config';
 import type {
   GateCrossing,
   GpsSample,
   LapRecord,
+  SessionDirection,
   TimingEvent,
   TimingPhase,
   TimingSnapshot,
+  TrackConfiguration,
+  TrackDirection,
   TrackLayout,
 } from './types';
 
@@ -46,6 +50,8 @@ export interface TimingStepResult {
  */
 export class TimingEngine {
   private readonly layout: TrackLayout;
+  private readonly reportedDirection: TrackDirection;
+  private readonly sessionDirection: SessionDirection | undefined;
   private readonly options: TimingEngineOptions;
 
   private phase: TimingPhase = 'WAITING_START';
@@ -60,8 +66,16 @@ export class TimingEngine {
   private bestSector1Ms: number | null = null;
   private bestSector2Ms: number | null = null;
 
-  constructor(layout: TrackLayout, options: TimingEngineOptions = {}) {
-    this.layout = layout;
+  constructor(track: TrackLayout | TrackConfiguration, options: TimingEngineOptions = {}) {
+    if (isTrackConfiguration(track)) {
+      this.layout = toTrackLayout(track);
+      this.reportedDirection = track.isInverted ? 'reverse' : 'normal';
+      this.sessionDirection = track.direction;
+    } else {
+      this.layout = track;
+      this.reportedDirection = track.direction;
+      this.sessionDirection = undefined;
+    }
     this.options = options;
   }
 
@@ -137,7 +151,8 @@ export class TimingEngine {
 
     return {
       trackId: this.layout.id,
-      direction: this.layout.direction,
+      direction: this.reportedDirection,
+      ...(this.sessionDirection !== undefined ? { sessionDirection: this.sessionDirection } : {}),
       phase: this.phase,
       currentLapNumber: this.currentLapNumber,
       currentLapStartMs: this.currentLapStartMs,

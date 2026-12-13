@@ -18,12 +18,15 @@ kartlink-racing/
 ├── packages/
 │   └── core/                    # Motor matemático e lógico puro em TypeScript (@kartlink/core)
 │       ├── src/
-│       │   ├── types.ts         # Contratos de dados (TrackLayout, GpsSample, LapRecord, etc.)
-│       │   ├── geometry.ts      # Projeção tangente local (ENU), interseção de segmentos e direção
-│       │   ├── timingEngine.ts  # Máquina de estados de voltas, S1/S2, deltas e volta teórica ideal
-│       │   ├── paceEstimator.ts # Estatística de ritmo, regressão linear e projeção de endurance
-│       │   ├── tracks/          # Presets de pistas (ex.: RBC Racing e utilitários de traçado)
-│       │   └── index.ts         # Ponto de entrada público do pacote
+│       │   ├── types.ts             # Contratos de dados (TrackVariant, TrackConfiguration, GpsSample, etc.)
+│       │   ├── geometry.ts          # Projeção tangente local (ENU), unproject e interseção orientada
+│       │   ├── gate-calibrator.ts   # Calibração de pórtico perpendicular a partir de ponto central + rumo
+│       │   ├── track-config.ts      # Resolução de sessão (CLOCKWISE / COUNTER_CLOCKWISE) sem duplicar coordenadas
+│       │   ├── timingEngine.ts      # Máquina de estados de voltas, S1/S2, deltas e volta teórica ideal
+│       │   ├── paceEstimator.ts     # Estatística de ritmo, regressão linear e projeção de endurance
+│       │   ├── fixtures/            # Catálogo de variantes calibradas (ex.: RBC Racing T1 e T2)
+│       │   ├── tracks/              # Presets legados compatíveis com a Fase 1
+│       │   └── index.ts             # Ponto de entrada público do pacote
 │       ├── package.json
 │       ├── tsconfig.json
 │       ├── tsconfig.build.json
@@ -99,6 +102,7 @@ Sobre uma janela móvel das últimas $N$ voltas válidas (com filtro opcional de
 | :--- | :--- | :--- | :--- |
 | **Fase 0** | Fundação do Monorepositório e Git | `npm workspaces`, TypeScript estrito, Vitest, `docs/ARCHITECTURE.md`, `.gitignore`, commit inicial. | **Concluída** |
 | **Fase 1** | Motor GPS, Cronometragem e Pace (`packages/core`) | Geometria ENU, interseção orientada com interpolação $\alpha \in [0, 1]$, máquina de estados 2 setores (normal/invertido), estimador estatístico de pace/endurance e suíte completa de testes unitários. | **Concluída** |
+| **Fase 1.5** | Múltiplos Traçados, Sentidos Horário/Anti-horário e Calibrador GPS | Separação `TrackDefinition` / `TrackVariant` / `TrackConfiguration`, `resolveTrackSessionConfig` com inversão automática de `validDirection`, `createGateFromCenterPoint` (16 m transversal) e fixtures multi-variantes do RBC Racing (`RBC_TRACADO_1` e `RBC_TRACADO_2`). | **Concluída** |
 | **Fase 2** | Catálogo de Pistas e Simulador de Replay | Calibração fina das coordenadas reais dos traçados do RBC Racing, importador/replay de arquivos GPX/CSV gravados em pista e filtro de qualidade GPS (HDOP/precisão/velocidade). | Planejada |
 | **Fase 3** | App do Piloto (`apps/mobile`) | React Native + Expo (foco Android), interface de alto contraste em **4 quadrantes** (tempo atual/última volta, delta/melhor, setores S1/S2, stint/pace), overlay de mensagens da equipe com exibição temporária de **7 segundos** e suporte a GPS interno/Bluetooth externo (5–10 Hz). | Planejada |
 | **Fase 4** | Painel da Equipe (`apps/pitwall`) | Aplicação web React + Vite para o muro/box: telemetria ao vivo, tabela de voltas/setores, gráfico de tendência de pace, gestão de janela de stints/troca de pilotos e envio de mensagens rápidas para o piloto. | Planejada |
