@@ -1,0 +1,42 @@
+{
+  "expo": {
+    "name": "KartLink Racing",
+    "slug": "kartlink-racing",
+    "version": "0.1.0",
+    "orientation": "landscape",
+    "userInterfaceStyle": "dark",
+    "backgroundColor": "#09090B",
+    "android": {
+      "package": "com.kartlink.racing",
+      "backgroundColor": "#09090B",
+      "permissions": [
+        "ACCESS_FINE_LOCATION",
+        "ACCESS_COARSE_LOCATION",
+        "VIBRATE",
+        "WAKE_LOCK"
+      ]
+    },
+    "ios": {
+      "bundleIdentifier": "com.kartlink.racing",
+      "supportsTablet": true,
+      "infoPlist": {
+        "NSLocationWhenInUseUsageDescription": "O KartLink Racing usa GPS de alta precisão para cronometragem de voltas e setores na pista."
+      }
+    },
+    "plugins": [
+      [
+        "expo-location",
+        {
+          "locationAlwaysAndWhenInUsePermission": "O KartLink Racing precisa de acesso ao GPS de alta precisão para cronometrar suas voltas e setores."
+        }
+      ],
+      "expo-sqlite",
+      [
+        "expo-screen-orientation",
+        {
+          "initialOrientation": "LANDSCAPE"
+        }
+      ]
+    ]
+  }
+}

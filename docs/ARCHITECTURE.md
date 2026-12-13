@@ -37,9 +37,21 @@ kartlink-racing/
 ├── supabase/
 │   └── migrations/
 │       └── 001_initial_schema.sql   # Schema PostgreSQL + Realtime + RLS (tracks, variants, sessions, stints, laps, pit_messages)
-├── apps/                        # (Futuro — Fases 3 e 4)
-│   ├── mobile/                  # App do piloto (React Native / Expo, foco Android)
-│   └── pitwall/                 # Painel web da equipe (React + Vite)
+├── apps/
+│   ├── mobile/                      # App Android/Expo do piloto (@kartlink/mobile — Fase 3)
+│   │   ├── App.tsx                  # Alternância SetupScreen <-> DashboardScreen
+│   │   ├── app.json                 # Configuração Expo (landscape, permissões GPS/hápticos/SQLite)
+│   │   ├── metro.config.js          # Resolução do monorepositório para @kartlink/core
+│   │   └── src/
+│   │       ├── screens/             # SetupScreen (setup rápido + calibrador GPS) e DashboardScreen (4 quadrantes 2x2)
+│   │       ├── components/          # PitMessageOverlay (banner 7 s conectado a getActiveBannerMessage)
+│   │       ├── hooks/               # useRacingSession (SessionManager + SyncQueueManager + GPS/Simulador)
+│   │       ├── storage/             # SqliteTelemetryStorageAdapter (expo-sqlite offline-first)
+│   │       ├── services/            # gps-service (expo-location) e haptics-service (expo-haptics)
+│   │       ├── simulator/           # DebugGpsSimulator (replay sintético 3 voltas RBC + mensagens 7 s)
+│   │       ├── theme/               # Paleta de alto contraste #09090B e números tabulares
+│   │       └── utils/               # Formatadores puros de exibição (mm:ss.ddd, deltas, km/h)
+│   └── pitwall/                     # (Futuro — Fase 4) Painel web da equipe (React + Vite)
 ├── package.json                 # Configuração raiz com npm workspaces
 ├── tsconfig.base.json           # Regras estritas compartilhadas de TypeScript
 └── tsconfig.json                # Referências de projeto do monorepositório
@@ -122,7 +134,7 @@ Sobre uma janela móvel das últimas $N$ voltas válidas (com filtro opcional de
 | **Fase 1** | Motor GPS, Cronometragem e Pace (`packages/core`) | Geometria ENU, interseção orientada com interpolação $\alpha \in [0, 1]$, máquina de estados 2 setores (normal/invertido), estimador estatístico de pace/endurance e suíte completa de testes unitários. | **Concluída** |
 | **Fase 1.5** | Múltiplos Traçados, Sentidos Horário/Anti-horário e Calibrador GPS | Separação `TrackDefinition` / `TrackVariant` / `TrackConfiguration`, `resolveTrackSessionConfig` com inversão automática de `validDirection`, `createGateFromCenterPoint` (16 m transversal) e fixtures multi-variantes do RBC Racing (`RBC_TRACADO_1` e `RBC_TRACADO_2`). | **Concluída** |
 | **Fase 2** | Contratos de Domínio, Rádio 7 s, Offline-First e Schema Supabase | `SessionManager` (`PRACTICE_SPRINT` / `ENDURANCE` com stints e `inLap`/`outLap`), protocolo Pit Wall 7 s (`getActiveBannerMessage`), fila `SyncQueueManager` idempotente com backoff e `supabase/migrations/001_initial_schema.sql`. | **Concluída** |
-| **Fase 3** | App do Piloto (`apps/mobile`) | React Native + Expo (foco Android), interface de alto contraste em **4 quadrantes** (tempo atual/última volta, delta/melhor, setores S1/S2, stint/pace), overlay de mensagens da equipe com exibição temporária de **7 segundos** e suporte a GPS interno/Bluetooth externo (5–10 Hz). | Planejada |
+| **Fase 3** | App do Piloto (`apps/mobile`) | React Native + Expo (foco Android), interface Landscape de alto contraste (`#09090B`) em **4 quadrantes** (cronômetro/delta, S1/S2 + best/ideal, pace/tendência/GPS/sync, modo dinâmico Sprint km/h vs. Endurance stints/pit stop), overlay de **7 segundos** (`PitMessageOverlay`), persistência SQLite (`expo-sqlite`), calibrador rápido GPS e `DebugGpsSimulator` embutido. | **Concluída** |
 | **Fase 4** | Painel da Equipe (`apps/pitwall`) | Aplicação web React + Vite para o muro/box: telemetria ao vivo, tabela de voltas/setores, gráfico de tendência de pace, gestão de janela de stints/troca de pilotos e envio de mensagens rápidas para o piloto. | Planejada |
 | **Fase 5** | Camada de Comunicação em Tempo Real e Offline-First | Protocolo leve de sincronização (WebSockets / Supabase Realtime ou servidor leve), tolerância a queda de 4G/5G na pista com fila local e sincronização automática ao reconectar. | Planejada |
 | **Fase 6** | Estratégia de Endurance e Análise Pós-Sessão | Planejador de stints (tempo mínimo/máximo por piloto, paradas obrigatórias), comparação volta-a-volta, exportação CSV/JSON e relatório estatístico da corrida. | Planejada |

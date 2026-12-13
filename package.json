@@ -4,13 +4,18 @@
   "private": true,
   "description": "Open-source GPS telemetry, 2-sector lap timing, endurance stint management, and pit-to-driver messaging platform for competitive amateur karting.",
   "workspaces": [
-    "packages/*"
+    "packages/*",
+    "apps/*"
   ],
   "scripts": {
-    "test": "npm --workspace=@kartlink/core run test",
+    "test": "npm --workspaces --if-present run test",
+    "test:core": "npm --workspace=@kartlink/core run test",
+    "test:mobile": "npm --workspace=@kartlink/mobile run test",
     "test:watch": "npm --workspace=@kartlink/core run test:watch",
-    "typecheck": "npm --workspace=@kartlink/core run typecheck",
-    "build": "npm --workspace=@kartlink/core run build"
+    "typecheck": "npm --workspaces --if-present run typecheck",
+    "build": "npm --workspace=@kartlink/core run build",
+    "mobile:start": "npm --workspace=@kartlink/mobile run start",
+    "mobile:android": "npm --workspace=@kartlink/mobile run android"
   },
   "devDependencies": {
     "@types/node": "^22.10.0",
