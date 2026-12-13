@@ -51,7 +51,13 @@ kartlink-racing/
 │   │       ├── simulator/           # DebugGpsSimulator (replay sintético 3 voltas RBC + mensagens 7 s)
 │   │       ├── theme/               # Paleta de alto contraste #09090B e números tabulares
 │   │       └── utils/               # Formatadores puros de exibição (mm:ss.ddd, deltas, km/h)
-│   └── pitwall/                     # (Futuro — Fase 4) Painel web da equipe (React + Vite)
+│   └── pitwall/                     # Painel web da equipe (@kartlink/pitwall — Fase 4, React + Vite + Tailwind)
+│       ├── vite.config.ts           # Resolve @kartlink/core diretamente do monorepositório
+│       ├── .env.example             # Variáveis opcionais VITE_SUPABASE_URL e VITE_SUPABASE_ANON_KEY
+│       └── src/
+│           ├── services/            # PitWallDataAdapter (SupabaseRealtimeAdapter + LocalSimulatorAdapter)
+│           ├── components/          # SessionConnectBar, KpiCardsRow, LapHistoryPanel (SVG + OLS), EnduranceControlPanel, PitRadioSender (7s)
+│           └── utils/               # Formatadores tabulares de cronometragem e pace
 ├── package.json                 # Configuração raiz com npm workspaces
 ├── tsconfig.base.json           # Regras estritas compartilhadas de TypeScript
 └── tsconfig.json                # Referências de projeto do monorepositório
@@ -135,7 +141,7 @@ Sobre uma janela móvel das últimas $N$ voltas válidas (com filtro opcional de
 | **Fase 1.5** | Múltiplos Traçados, Sentidos Horário/Anti-horário e Calibrador GPS | Separação `TrackDefinition` / `TrackVariant` / `TrackConfiguration`, `resolveTrackSessionConfig` com inversão automática de `validDirection`, `createGateFromCenterPoint` (16 m transversal) e fixtures multi-variantes do RBC Racing (`RBC_TRACADO_1` e `RBC_TRACADO_2`). | **Concluída** |
 | **Fase 2** | Contratos de Domínio, Rádio 7 s, Offline-First e Schema Supabase | `SessionManager` (`PRACTICE_SPRINT` / `ENDURANCE` com stints e `inLap`/`outLap`), protocolo Pit Wall 7 s (`getActiveBannerMessage`), fila `SyncQueueManager` idempotente com backoff e `supabase/migrations/001_initial_schema.sql`. | **Concluída** |
 | **Fase 3** | App do Piloto (`apps/mobile`) | React Native + Expo (foco Android), interface Landscape de alto contraste (`#09090B`) em **4 quadrantes** (cronômetro/delta, S1/S2 + best/ideal, pace/tendência/GPS/sync, modo dinâmico Sprint km/h vs. Endurance stints/pit stop), overlay de **7 segundos** (`PitMessageOverlay`), persistência SQLite (`expo-sqlite`), calibrador rápido GPS e `DebugGpsSimulator` embutido. | **Concluída** |
-| **Fase 4** | Painel da Equipe (`apps/pitwall`) | Aplicação web React + Vite para o muro/box: telemetria ao vivo, tabela de voltas/setores, gráfico de tendência de pace, gestão de janela de stints/troca de pilotos e envio de mensagens rápidas para o piloto. | Planejada |
+| **Fase 4** | Painel da Equipe (`apps/pitwall`) | Aplicação web React + Vite + Tailwind para o muro/box: pareamento por código, adaptadores intercambiáveis (`SupabaseRealtimeAdapter` + `LocalSimulatorAdapter`), KPIs de S1/S2/Ideal/Pace, tabela de voltas + gráfico SVG com reta OLS, gestão de stints/pit stops de endurance e rádio visual de 7 segundos. | **Concluída** |
 | **Fase 5** | Camada de Comunicação em Tempo Real e Offline-First | Protocolo leve de sincronização (WebSockets / Supabase Realtime ou servidor leve), tolerância a queda de 4G/5G na pista com fila local e sincronização automática ao reconectar. | Planejada |
 | **Fase 6** | Estratégia de Endurance e Análise Pós-Sessão | Planejador de stints (tempo mínimo/máximo por piloto, paradas obrigatórias), comparação volta-a-volta, exportação CSV/JSON e relatório estatístico da corrida. | Planejada |
 | **Fase 7** | Validação em Pista (RBC Racing) e Lançamento Open-Source | Testes reais no Kartódromo RBC Racing, calibração contra cronometragem oficial (transponder/MyLaps), CI/CD (GitHub Actions), licença open-source e guia de contribuição. | Planejada |

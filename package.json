@@ -11,11 +11,14 @@
     "test": "npm --workspaces --if-present run test",
     "test:core": "npm --workspace=@kartlink/core run test",
     "test:mobile": "npm --workspace=@kartlink/mobile run test",
+    "test:pitwall": "npm --workspace=@kartlink/pitwall run test",
     "test:watch": "npm --workspace=@kartlink/core run test:watch",
     "typecheck": "npm --workspaces --if-present run typecheck",
     "build": "npm --workspace=@kartlink/core run build",
     "mobile:start": "npm --workspace=@kartlink/mobile run start",
-    "mobile:android": "npm --workspace=@kartlink/mobile run android"
+    "mobile:android": "npm --workspace=@kartlink/mobile run android",
+    "pitwall:dev": "npm --workspace=@kartlink/pitwall run dev",
+    "pitwall:build": "npm --workspace=@kartlink/pitwall run build"
   },
   "devDependencies": {
     "@types/node": "^22.10.0",

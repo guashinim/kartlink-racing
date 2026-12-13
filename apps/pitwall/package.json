@@ -1,0 +1,29 @@
+{
+  "name": "@kartlink/pitwall",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "KartLink Racing Pit Wall web console (React + Vite + TypeScript) with live telemetry, endurance stint tracker, and 7s pit radio.",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc -p tsconfig.json --noEmit && vite build",
+    "preview": "vite preview",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "vitest run",
+    "test:watch": "vitest"
+  },
+  "dependencies": {
+    "@kartlink/core": "*",
+    "@supabase/supabase-js": "^2.49.1",
+    "lucide-react": "^0.475.0",
+    "react": "18.3.1",
+    "react-dom": "18.3.1"
+  },
+  "devDependencies": {
+    "@tailwindcss/vite": "^4.0.9",
+    "@types/react-dom": "~18.3.5",
+    "@vitejs/plugin-react": "^4.3.4",
+    "tailwindcss": "^4.0.9",
+    "vite": "^6.1.0"
+  }
+}
