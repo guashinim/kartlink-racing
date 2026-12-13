@@ -524,6 +524,23 @@ export class SupabaseRealtimeAdapter implements PitWallDataAdapter {
 
   private buildLiveSnapshot(): SessionSnapshot {
     const sortedLapRows = [...this.lapRows.values()].sort((a, b) => a.lap_number - b.lap_number);
+    const sortedStints = [...this.stintRows.values()].sort(
+      (a, b) => a.stint_number - b.stint_number,
+    );
+
+    const resolveStintNumberForLap = (row: SupabaseLapRow): number => {
+      if (sortedStints.length === 0) return 1;
+      // Primeiro tenta casar pela janela temporal [started_at_ms, ended_at_ms]
+      const byTime = sortedStints.find(
+        (s) =>
+          row.start_timestamp_ms >= s.started_at_ms &&
+          (s.ended_at_ms === null || row.start_timestamp_ms <= s.ended_at_ms),
+      );
+      if (byTime) return byTime.stint_number;
+      // Fallback por driver_id
+      const byDriver = sortedStints.find((s) => s.driver_id === row.driver_id);
+      return byDriver ? byDriver.stint_number : sortedStints[sortedStints.length - 1]!.stint_number;
+    };
 
     let bestLapMs: number | null = null;
     let bestSector1Ms: number | null = null;
@@ -551,7 +568,7 @@ export class SupabaseRealtimeAdapter implements PitWallDataAdapter {
           row.delta_to_best_ms ?? (previousBest !== null ? row.lap_time_ms - previousBest : null),
         isCompleteSectors: row.s1_ms !== null && row.s2_ms !== null,
         isSessionBest,
-        stintNumber: 1,
+        stintNumber: resolveStintNumberForLap(row),
         driverId: row.driver_id,
         driverName: row.driver_name,
         isInLap: row.is_in_lap,
@@ -566,24 +583,29 @@ export class SupabaseRealtimeAdapter implements PitWallDataAdapter {
     const theoreticalBestLapMs =
       bestSector1Ms !== null && bestSector2Ms !== null ? bestSector1Ms + bestSector2Ms : null;
 
-    const sortedStints = [...this.stintRows.values()].sort(
-      (a, b) => a.stint_number - b.stint_number,
-    );
+    const mappedStints: StintRecord[] = sortedStints.map((s) => {
+      const stintLaps = laps.filter((l) => l.stintNumber === s.stint_number);
+      const stintCleanLaps = stintLaps.filter((l) => l.isValidForPace);
+      const stintBestLapMs =
+        stintCleanLaps.length > 0
+          ? Math.min(...stintCleanLaps.map((l) => l.lapTimeMs))
+          : null;
 
-    const mappedStints: StintRecord[] = sortedStints.map((s) => ({
-      stintNumber: s.stint_number,
-      driver: {
-        id: s.driver_id,
-        name: s.driver_name,
-        ...(s.driver_code ? { code: s.driver_code } : {}),
-      },
-      startedAtMs: s.started_at_ms,
-      endedAtMs: s.ended_at_ms,
-      lapCount: laps.filter((l) => l.driverId === s.driver_id).length,
-      cleanLapCount: cleanLaps.filter((l) => l.driverId === s.driver_id).length,
-      bestLapMs,
-      targetDurationMs: s.target_duration_ms ?? this.targetStintMinutes * 60_000,
-    }));
+      return {
+        stintNumber: s.stint_number,
+        driver: {
+          id: s.driver_id,
+          name: s.driver_name,
+          ...(s.driver_code ? { code: s.driver_code } : {}),
+        },
+        startedAtMs: s.started_at_ms,
+        endedAtMs: s.ended_at_ms,
+        lapCount: stintLaps.length,
+        cleanLapCount: stintCleanLaps.length,
+        bestLapMs: stintBestLapMs,
+        targetDurationMs: s.target_duration_ms ?? this.targetStintMinutes * 60_000,
+      };
+    });
 
     const activeStint =
       mappedStints.find((s) => s.endedAtMs === null) ??

@@ -285,10 +285,20 @@ export class LocalSimulatorAdapter implements PitWallDataAdapter {
     this.trackConfig = resolveTrackSessionConfig(this.variant, this.direction);
     const nowWallMs = Date.now();
     // Calcula duração exata das voltas iniciais para que a última volta feche logo antes de `nowWallMs`
-    // (evitando saltos artificiais no relógio entre a Volta 8 e a Volta 9 ao vivo)
+    // (evitando saltos artificiais no relógio entre as voltas iniciais e as próximas voltas ao vivo)
     const seededDurationMs =
       this.mode === 'ENDURANCE'
-        ? 10_000 + 48_800 + 48_200 + 47_900 + 63_000 + 56_500 + 47_700 + 47_400 + 47_200
+        ? 10_000 +
+          48_500 +
+          48_700 +
+          48_900 +
+          49_100 +
+          63_000 +
+          56_500 +
+          48_100 +
+          47_700 +
+          47_400 +
+          47_200
         : 10_000 + 48_800 + 48_200 + 47_900 + 47_600 + 47_300 + 47_250;
     const sessionStartMs = nowWallMs - seededDurationMs - 4_000;
     this.driverCursor = 0;
@@ -322,16 +332,17 @@ export class LocalSimulatorAdapter implements PitWallDataAdapter {
     this.manager.processSample(sA);
     this.manager.processSample(sB);
 
-    // 3 voltas limpas iniciais do Stint 1
-    t = feedSyntheticLap(this.manager, this.trackConfig, t, 23_150, 25_650); // 48.800 s
-    t = feedSyntheticLap(this.manager, this.trackConfig, t, 22_800, 25_400); // 48.200 s
-    t = feedSyntheticLap(this.manager, this.trackConfig, t, 22_550, 25_350); // 47.900 s
-
     if (this.mode === 'ENDURANCE') {
-      // Simula 1 troca de piloto no box (inLap + pit stop realista de 32.0 s + outLap) + 3 voltas limpas no Stint 2
+      // Stint 1 (Samuel): 4 voltas limpas com leve degradação (+200 ms entre 3 últimas e 3 primeiras)
+      t = feedSyntheticLap(this.manager, this.trackConfig, t, 22_900, 25_600); // V1: 48.500 s
+      t = feedSyntheticLap(this.manager, this.trackConfig, t, 23_000, 25_700); // V2: 48.700 s
+      t = feedSyntheticLap(this.manager, this.trackConfig, t, 23_100, 25_800); // V3: 48.900 s
+      t = feedSyntheticLap(this.manager, this.trackConfig, t, 23_200, 25_900); // V4: 49.100 s
+
+      // Simula 1 troca de piloto no box (inLap + pit stop realista de 32.0 s + outLap)
       const pitEnterTime = t + 45_000;
       this.manager.enterPit(pitEnterTime);
-      t = feedSyntheticLap(this.manager, this.trackConfig, t, 23_100, 39_900); // Volta 4 (inLap: 63.0s)
+      t = feedSyntheticLap(this.manager, this.trackConfig, t, 23_100, 39_900); // V5 (inLap: 63.0s)
 
       this.driverCursor = 1;
       const pitExitTime = pitEnterTime + 32_000;
@@ -341,11 +352,16 @@ export class LocalSimulatorAdapter implements PitWallDataAdapter {
         targetStintDurationMs: this.targetStintMinutes * 60_000,
       });
 
-      t = feedSyntheticLap(this.manager, this.trackConfig, t, 31_000, 25_500); // Volta 5 (outLap: 56.5s)
-      t = feedSyntheticLap(this.manager, this.trackConfig, t, 22_450, 25_250); // Volta 6 (47.700s)
-      t = feedSyntheticLap(this.manager, this.trackConfig, t, 22_250, 25_150); // Volta 7 (47.400s)
-      t = feedSyntheticLap(this.manager, this.trackConfig, t, 22_150, 25_050); // Volta 8 (47.200s)
+      // Stint 2 (Lucas): outLap + 4 voltas limpas em evolução (-300 ms entre 3 últimas e 3 primeiras)
+      t = feedSyntheticLap(this.manager, this.trackConfig, t, 31_000, 25_500); // V6 (outLap: 56.5s)
+      t = feedSyntheticLap(this.manager, this.trackConfig, t, 22_650, 25_450); // V7: 48.100 s
+      t = feedSyntheticLap(this.manager, this.trackConfig, t, 22_450, 25_250); // V8: 47.700 s
+      t = feedSyntheticLap(this.manager, this.trackConfig, t, 22_250, 25_150); // V9: 47.400 s
+      t = feedSyntheticLap(this.manager, this.trackConfig, t, 22_150, 25_050); // V10: 47.200 s
     } else {
+      t = feedSyntheticLap(this.manager, this.trackConfig, t, 23_150, 25_650); // 48.800 s
+      t = feedSyntheticLap(this.manager, this.trackConfig, t, 22_800, 25_400); // 48.200 s
+      t = feedSyntheticLap(this.manager, this.trackConfig, t, 22_550, 25_350); // 47.900 s
       t = feedSyntheticLap(this.manager, this.trackConfig, t, 22_400, 25_200); // 47.600 s
       t = feedSyntheticLap(this.manager, this.trackConfig, t, 22_200, 25_100); // 47.300 s
       t = feedSyntheticLap(this.manager, this.trackConfig, t, 22_350, 24_900); // 47.250 s

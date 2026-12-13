@@ -9,9 +9,10 @@ import type {
   SyncQueueStats,
   TrackConfiguration,
 } from '@kartlink/core';
+import { HoldToConfirmButton } from '../components/HoldToConfirmButton';
 import { PitMessageOverlay } from '../components/PitMessageOverlay';
 import { useRacingSession } from '../hooks/useRacingSession';
-import { RACING_COLORS, TABULAR_NUMS_STYLE } from '../theme/colors';
+import { getThemeColors, TABULAR_NUMS_STYLE, type ThemeMode } from '../theme/colors';
 import type { GpsSignalStatus, SessionLaunchConfig } from '../types';
 import {
   formatDelta,
@@ -31,6 +32,8 @@ export interface DashboardViewProps {
   readonly syncStats: SyncQueueStats;
   readonly currentSpeedMps: number;
   readonly maxLapSpeedMps: number;
+  readonly themeMode?: ThemeMode;
+  readonly onToggleTheme?: () => void;
   readonly onPitStopAction: () => void;
   readonly onAcknowledgeMessage: (messageId: string) => void;
   readonly onExitSession: () => void;
@@ -38,7 +41,8 @@ export interface DashboardViewProps {
 
 /**
  * Componente visual puro do Painel de Telemetria em 4 Quadrantes (Landscape 2x2).
- * Recebe apenas snapshots calculados pelo `@kartlink/core` — zero duplicação de lógica matemática.
+ * Suporta alternância instantânea entre Modo Noturno (`#09090B`) e Modo Sol Forte (`#F4F4F5`)
+ * e exige Press & Hold de 1,5 s para ações de Pit Stop / Troca de Piloto.
  */
 export const DashboardView: React.FC<DashboardViewProps> = ({
   trackConfig,
@@ -49,32 +53,35 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   syncStats,
   currentSpeedMps,
   maxLapSpeedMps,
+  themeMode = 'dark',
+  onToggleTheme,
   onPitStopAction,
   onAcknowledgeMessage,
   onExitSession,
 }) => {
+  const colors = getThemeColors(themeMode);
+  const isSunlight = themeMode === 'sunlight';
+  const quadrantBorderWidth = isSunlight ? 3 : 2;
+
   const { timing, pace, endurance, laps } = snapshot;
   const lastLap = laps.length > 0 ? laps[laps.length - 1]! : null;
 
-  // Cronômetro ao vivo da volta atual (mm:ss.ddd)
   const liveLapElapsedMs =
     timing.currentLapStartMs !== null
       ? Math.max(0, currentTimestampMs - timing.currentLapStartMs)
       : null;
 
-  // Delta exibido no Quadrante 1 (usa delta da última volta concluída em relação à melhor da sessão)
   const displayedDeltaMs = lastLap?.deltaToPreviousBestMs ?? null;
   const deltaColor =
     displayedDeltaMs === null
-      ? RACING_COLORS.textMuted
+      ? colors.textMuted
       : displayedDeltaMs <= 0
-        ? RACING_COLORS.green
-        : RACING_COLORS.red;
+        ? colors.green
+        : colors.red;
 
   const deltaBarPercent =
-    displayedDeltaMs === null ? 0 : Math.min(100, Math.abs(displayedDeltaMs) / 15); // escala ±1.5s = 100%
+    displayedDeltaMs === null ? 0 : Math.min(100, Math.abs(displayedDeltaMs) / 15);
 
-  // Setores S1 e S2 exibidos no Quadrante 2 (mostra S1 da volta atual se já fechou, ou da última volta)
   const displayedS1Ms = timing.currentSector1Ms ?? lastLap?.sector1Ms ?? null;
   const displayedS2Ms = lastLap?.sector2Ms ?? null;
 
@@ -89,16 +96,19 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
 
   const trendColor =
     pace?.trend === 'improving'
-      ? RACING_COLORS.green
+      ? colors.green
       : pace?.trend === 'degrading'
-        ? RACING_COLORS.red
-        : RACING_COLORS.yellow;
+        ? colors.red
+        : colors.yellow;
 
   const isInPit = snapshot.status === 'IN_PIT';
   const isPendingSync = syncStats.pending > 0 || syncStats.failed > 0;
 
   return (
-    <View testID="dashboard-root" style={styles.root}>
+    <View
+      testID="dashboard-root"
+      style={[styles.root, { backgroundColor: colors.background }]}
+    >
       <StatusBar hidden />
 
       {/* Banner temporário de 7 segundos do Pit Wall */}
@@ -111,26 +121,47 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
       {/* Linha Superior: Quadrante 1 (Cronômetro & Delta) + Quadrante 2 (Setores & Best/Ideal) */}
       <View style={styles.gridRow}>
         {/* QUADRANTE 1 — Cronômetro ao Vivo & Delta */}
-        <View testID="quadrant-1-timer" style={styles.quadrant}>
+        <View
+          testID="quadrant-1-timer"
+          style={[
+            styles.quadrant,
+            {
+              backgroundColor: colors.surface,
+              borderColor: colors.border,
+              borderWidth: quadrantBorderWidth,
+            },
+          ]}
+        >
           <View style={styles.quadrantHeader}>
-            <Text style={styles.quadrantLabel}>CRONÔMETRO & DELTA</Text>
-            <Text style={styles.trackBadge}>
-              {trackConfig.layoutCode} • {trackConfig.direction === 'CLOCKWISE' ? 'HORÁRIO' : 'ANTI-HORÁRIO'}
+            <Text style={[styles.quadrantLabel, { color: colors.textMuted }]}>
+              CRONÔMETRO &amp; DELTA
+            </Text>
+            <Text style={[styles.trackBadge, { color: colors.cyan }]}>
+              {trackConfig.layoutCode} •{' '}
+              {trackConfig.direction === 'CLOCKWISE' ? 'HORÁRIO' : 'ANTI-HORÁRIO'}
             </Text>
           </View>
 
-          <Text testID="live-lap-timer" style={[styles.giantTimer, TABULAR_NUMS_STYLE]}>
+          <Text
+            testID="live-lap-timer"
+            style={[styles.giantTimer, TABULAR_NUMS_STYLE, { color: colors.textPrimary }]}
+          >
             {formatLapTime(liveLapElapsedMs)}
           </Text>
 
           <View style={styles.deltaBox}>
             <View style={styles.deltaHeaderRow}>
-              <Text style={styles.subLabel}>DELTA (ÚLTIMA VOLTA)</Text>
-              <Text testID="live-delta-value" style={[styles.deltaValue, TABULAR_NUMS_STYLE, { color: deltaColor }]}>
+              <Text style={[styles.subLabel, { color: colors.textMuted }]}>
+                DELTA (ÚLTIMA VOLTA)
+              </Text>
+              <Text
+                testID="live-delta-value"
+                style={[styles.deltaValue, TABULAR_NUMS_STYLE, { color: deltaColor }]}
+              >
                 {formatDelta(displayedDeltaMs)}
               </Text>
             </View>
-            <View style={styles.deltaBarTrack}>
+            <View style={[styles.deltaBarTrack, { backgroundColor: colors.surfaceElevated }]}>
               <View
                 style={[
                   styles.deltaBarFill,
@@ -145,28 +176,80 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
         </View>
 
         {/* QUADRANTE 2 — Setores S1 / S2, Melhor Volta e Volta Teórica Ideal */}
-        <View testID="quadrant-2-sectors" style={styles.quadrant}>
+        <View
+          testID="quadrant-2-sectors"
+          style={[
+            styles.quadrant,
+            {
+              backgroundColor: colors.surface,
+              borderColor: colors.border,
+              borderWidth: quadrantBorderWidth,
+            },
+          ]}
+        >
           <View style={styles.quadrantHeader}>
-            <Text style={styles.quadrantLabel}>SETORES & RECORDES</Text>
-            <Pressable testID="exit-session-button" onPress={onExitSession} style={styles.exitBtn}>
-              <Text style={styles.exitBtnText}>ENCERRAR</Text>
-            </Pressable>
+            <Text style={[styles.quadrantLabel, { color: colors.textMuted }]}>
+              SETORES &amp; RECORDES
+            </Text>
+            <View style={styles.topControls}>
+              {onToggleTheme ? (
+                <Pressable
+                  testID="dashboard-theme-toggle"
+                  onPress={onToggleTheme}
+                  style={[
+                    styles.exitBtn,
+                    {
+                      backgroundColor: colors.surfaceElevated,
+                      borderColor: colors.borderStrong,
+                    },
+                  ]}
+                >
+                  <Text style={[styles.exitBtnText, { color: colors.textPrimary }]}>
+                    {isSunlight ? '☾ NOTURNO' : '☀ SOL FORTE'}
+                  </Text>
+                </Pressable>
+              ) : null}
+              <Pressable
+                testID="exit-session-button"
+                onPress={onExitSession}
+                style={[
+                  styles.exitBtn,
+                  {
+                    backgroundColor: colors.surfaceElevated,
+                    borderColor: colors.borderStrong,
+                  },
+                ]}
+              >
+                <Text style={[styles.exitBtnText, { color: colors.textMuted }]}>ENCERRAR</Text>
+              </Pressable>
+            </View>
           </View>
 
           <View style={styles.sectorsRow}>
             <View
               style={[
                 styles.sectorCard,
-                isBestS1 ? styles.sectorCardPurple : displayedS1Ms !== null ? styles.sectorCardGreen : null,
+                {
+                  backgroundColor: isBestS1
+                    ? colors.purpleBg
+                    : displayedS1Ms !== null
+                      ? colors.greenBg
+                      : colors.background,
+                  borderColor: isBestS1
+                    ? colors.purple
+                    : displayedS1Ms !== null
+                      ? colors.green
+                      : colors.border,
+                },
               ]}
             >
-              <Text style={styles.subLabel}>SETOR 1 (S1)</Text>
+              <Text style={[styles.subLabel, { color: colors.textMuted }]}>SETOR 1 (S1)</Text>
               <Text
                 testID="sector-1-value"
                 style={[
                   styles.sectorValue,
                   TABULAR_NUMS_STYLE,
-                  { color: isBestS1 ? RACING_COLORS.purple : RACING_COLORS.textPrimary },
+                  { color: isBestS1 ? colors.purple : colors.textPrimary },
                 ]}
               >
                 {formatSectorTime(displayedS1Ms)}
@@ -176,16 +259,27 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
             <View
               style={[
                 styles.sectorCard,
-                isBestS2 ? styles.sectorCardPurple : displayedS2Ms !== null ? styles.sectorCardGreen : null,
+                {
+                  backgroundColor: isBestS2
+                    ? colors.purpleBg
+                    : displayedS2Ms !== null
+                      ? colors.greenBg
+                      : colors.background,
+                  borderColor: isBestS2
+                    ? colors.purple
+                    : displayedS2Ms !== null
+                      ? colors.green
+                      : colors.border,
+                },
               ]}
             >
-              <Text style={styles.subLabel}>SETOR 2 (S2)</Text>
+              <Text style={[styles.subLabel, { color: colors.textMuted }]}>SETOR 2 (S2)</Text>
               <Text
                 testID="sector-2-value"
                 style={[
                   styles.sectorValue,
                   TABULAR_NUMS_STYLE,
-                  { color: isBestS2 ? RACING_COLORS.purple : RACING_COLORS.textPrimary },
+                  { color: isBestS2 ? colors.purple : colors.textPrimary },
                 ]}
               >
                 {formatSectorTime(displayedS2Ms)}
@@ -195,14 +289,20 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
 
           <View style={styles.recordsRow}>
             <View style={styles.recordItem}>
-              <Text style={styles.subLabel}>BEST LAP</Text>
-              <Text testID="best-lap-value" style={[styles.bestLapValue, TABULAR_NUMS_STYLE]}>
+              <Text style={[styles.subLabel, { color: colors.textMuted }]}>BEST LAP</Text>
+              <Text
+                testID="best-lap-value"
+                style={[styles.bestLapValue, TABULAR_NUMS_STYLE, { color: colors.purple }]}
+              >
                 {formatLapTime(timing.bestLapMs)}
               </Text>
             </View>
             <View style={styles.recordItem}>
-              <Text style={styles.subLabel}>IDEAL LAP (TEÓRICA)</Text>
-              <Text testID="ideal-lap-value" style={[styles.idealLapValue, TABULAR_NUMS_STYLE]}>
+              <Text style={[styles.subLabel, { color: colors.textMuted }]}>IDEAL LAP (TEÓRICA)</Text>
+              <Text
+                testID="ideal-lap-value"
+                style={[styles.idealLapValue, TABULAR_NUMS_STYLE, { color: colors.green }]}
+              >
                 {formatLapTime(timing.theoreticalBestLapMs)}
               </Text>
             </View>
@@ -213,18 +313,43 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
       {/* Linha Inferior: Quadrante 3 (Pace, Voltas, GPS, Sync) + Quadrante 4 (Sprint vs. Endurance) */}
       <View style={styles.gridRow}>
         {/* QUADRANTE 3 — Ritmo / Pace, Contagem de Voltas, GPS e Fila Offline */}
-        <View testID="quadrant-3-pace" style={styles.quadrant}>
+        <View
+          testID="quadrant-3-pace"
+          style={[
+            styles.quadrant,
+            {
+              backgroundColor: colors.surface,
+              borderColor: colors.border,
+              borderWidth: quadrantBorderWidth,
+            },
+          ]}
+        >
           <View style={styles.quadrantHeader}>
-            <Text style={styles.quadrantLabel}>PACE & TELEMETRIA</Text>
-            <Text testID="lap-counter-badge" style={[styles.lapCounterBadge, TABULAR_NUMS_STYLE]}>
+            <Text style={[styles.quadrantLabel, { color: colors.textMuted }]}>
+              PACE &amp; TELEMETRIA
+            </Text>
+            <Text
+              testID="lap-counter-badge"
+              style={[
+                styles.lapCounterBadge,
+                TABULAR_NUMS_STYLE,
+                {
+                  color: colors.textPrimary,
+                  backgroundColor: colors.surfaceElevated,
+                },
+              ]}
+            >
               VOLTA {timing.currentLapNumber}
             </Text>
           </View>
 
           <View style={styles.paceMainRow}>
             <View>
-              <Text style={styles.subLabel}>PACE MÉDIO (LIMPO)</Text>
-              <Text testID="pace-mean-value" style={[styles.paceValue, TABULAR_NUMS_STYLE]}>
+              <Text style={[styles.subLabel, { color: colors.textMuted }]}>PACE MÉDIO (LIMPO)</Text>
+              <Text
+                testID="pace-mean-value"
+                style={[styles.paceValue, TABULAR_NUMS_STYLE, { color: colors.textPrimary }]}
+              >
                 {formatLapTime(pace?.meanLapTimeMs ?? null)}
               </Text>
             </View>
@@ -235,8 +360,11 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
             </View>
           </View>
 
-          <View style={styles.statusStrip}>
-            <Text testID="gps-status-text" style={[styles.statusText, TABULAR_NUMS_STYLE]}>
+          <View style={[styles.statusStrip, { borderTopColor: colors.border }]}>
+            <Text
+              testID="gps-status-text"
+              style={[styles.statusText, TABULAR_NUMS_STYLE, { color: colors.textMuted }]}
+            >
               GPS {gpsStatus.isSimulated ? 'SIM' : 'LIVE'}: {gpsStatus.frequencyHz.toFixed(1)}Hz • ±
               {gpsStatus.accuracyMeters !== null ? `${gpsStatus.accuracyMeters.toFixed(1)}m` : '--'}
             </Text>
@@ -244,7 +372,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
               testID="sync-status-badge"
               style={[
                 styles.syncBadge,
-                { color: isPendingSync ? RACING_COLORS.yellow : RACING_COLORS.green },
+                { color: isPendingSync ? colors.yellow : colors.green },
               ]}
             >
               {isPendingSync ? `PENDING (${syncStats.pending})` : 'SYNCED'}
@@ -253,25 +381,59 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
         </View>
 
         {/* QUADRANTE 4 — Modo Dinâmico PRACTICE_SPRINT vs. ENDURANCE */}
-        <View testID="quadrant-4-dynamic" style={styles.quadrant}>
+        <View
+          testID="quadrant-4-dynamic"
+          style={[
+            styles.quadrant,
+            {
+              backgroundColor: colors.surface,
+              borderColor: colors.border,
+              borderWidth: quadrantBorderWidth,
+            },
+          ]}
+        >
           {snapshot.mode === 'PRACTICE_SPRINT' ? (
             <View testID="sprint-quadrant-content" style={styles.dynamicContainer}>
               <View style={styles.quadrantHeader}>
-                <Text style={styles.quadrantLabel}>VELOCIDADE (SPRINT)</Text>
-                <Text style={styles.modeTagCyan}>PRACTICE / SPRINT</Text>
+                <Text style={[styles.quadrantLabel, { color: colors.textMuted }]}>
+                  VELOCIDADE (SPRINT)
+                </Text>
+                <Text
+                  style={[
+                    styles.modeTag,
+                    { backgroundColor: colors.cyanBg, color: colors.cyan },
+                  ]}
+                >
+                  PRACTICE / SPRINT
+                </Text>
               </View>
 
               <View style={styles.speedRow}>
                 <View style={styles.speedPrimary}>
-                  <Text testID="current-speed-value" style={[styles.giantSpeed, TABULAR_NUMS_STYLE]}>
+                  <Text
+                    testID="current-speed-value"
+                    style={[styles.giantSpeed, TABULAR_NUMS_STYLE, { color: colors.cyan }]}
+                  >
                     {formatSpeedKmh(currentSpeedMps)}
                   </Text>
-                  <Text style={styles.speedUnit}>km/h</Text>
+                  <Text style={[styles.speedUnit, { color: colors.textMuted }]}>km/h</Text>
                 </View>
 
-                <View style={styles.maxSpeedBox}>
-                  <Text style={styles.subLabel}>MAX DA VOLTA</Text>
-                  <Text testID="max-speed-value" style={[styles.maxSpeedValue, TABULAR_NUMS_STYLE]}>
+                <View
+                  style={[
+                    styles.maxSpeedBox,
+                    { backgroundColor: colors.background, borderColor: colors.border },
+                  ]}
+                >
+                  <Text style={[styles.subLabel, { color: colors.textMuted }]}>MAX DA VOLTA</Text>
+                  <Text
+                    testID="max-speed-value"
+                    style={[
+                      styles.maxSpeedValue,
+                      TABULAR_NUMS_STYLE,
+                      { color: colors.textPrimary },
+                    ]}
+                  >
                     {formatSpeedKmh(maxLapSpeedMps)} km/h
                   </Text>
                 </View>
@@ -280,17 +442,19 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
           ) : (
             <View testID="endurance-quadrant-content" style={styles.dynamicContainer}>
               <View style={styles.quadrantHeader}>
-                <Text testID="endurance-driver-label" style={styles.quadrantLabel}>
+                <Text
+                  testID="endurance-driver-label"
+                  style={[styles.quadrantLabel, { color: colors.textMuted }]}
+                >
                   STINT #{endurance.activeStint?.stintNumber ?? 1} •{' '}
                   {endurance.activeStint?.driver.name.toUpperCase() ?? 'PILOTO'}
                 </Text>
                 <Text
                   style={[
-                    styles.modeTagPurple,
-                    endurance.isPitWindowOpen && {
-                      backgroundColor: RACING_COLORS.yellowBg,
-                      color: RACING_COLORS.yellow,
-                    },
+                    styles.modeTag,
+                    endurance.isPitWindowOpen
+                      ? { backgroundColor: colors.yellowBg, color: colors.yellow }
+                      : { backgroundColor: colors.purpleBg, color: colors.purple },
                   ]}
                 >
                   {endurance.isPitWindowOpen ? 'JANELA BOX ABERTA' : 'ENDURANCE'}
@@ -299,22 +463,23 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
 
               <View style={styles.stintClocksRow}>
                 <View>
-                  <Text style={styles.subLabel}>TEMPO STINT</Text>
-                  <Text testID="stint-elapsed-value" style={[styles.stintClock, TABULAR_NUMS_STYLE]}>
+                  <Text style={[styles.subLabel, { color: colors.textMuted }]}>TEMPO STINT</Text>
+                  <Text
+                    testID="stint-elapsed-value"
+                    style={[styles.stintClock, TABULAR_NUMS_STYLE, { color: colors.textPrimary }]}
+                  >
                     {formatStintClock(endurance.currentStintElapsedMs)}
                   </Text>
                 </View>
                 <View>
-                  <Text style={styles.subLabel}>JANELA PIT</Text>
+                  <Text style={[styles.subLabel, { color: colors.textMuted }]}>JANELA PIT</Text>
                   <Text
                     testID="stint-remaining-value"
                     style={[
                       styles.stintClock,
                       TABULAR_NUMS_STYLE,
                       {
-                        color: endurance.isPitWindowOpen
-                          ? RACING_COLORS.yellow
-                          : RACING_COLORS.textPrimary,
+                        color: endurance.isPitWindowOpen ? colors.yellow : colors.textPrimary,
                       },
                     ]}
                   >
@@ -323,15 +488,21 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                 </View>
               </View>
 
-              <Pressable
+              <HoldToConfirmButton
                 testID="pit-stop-action-button"
-                onPress={onPitStopAction}
-                style={[styles.pitButton, isInPit ? styles.pitButtonExit : styles.pitButtonEnter]}
-              >
-                <Text style={styles.pitButtonText}>
-                  {isInPit ? 'SAIR DO BOX • TROCAR PILOTO' : 'PIT STOP / TROCA DE PILOTO'}
-                </Text>
-              </Pressable>
+                holdDurationMs={1_500}
+                label={
+                  isInPit
+                    ? 'SEGURE 1,5s • SAIR DO BOX (TROCAR PILOTO)'
+                    : 'SEGURE 1,5s • PIT STOP / TROCA DE PILOTO'
+                }
+                holdingLabel={isInPit ? 'CONFIRMANDO SAÍDA DO BOX...' : 'CONFIRMANDO ENTRADA NO BOX...'}
+                onConfirm={onPitStopAction}
+                backgroundColor={isInPit ? colors.greenBg : colors.yellowBg}
+                borderColor={isInPit ? colors.green : colors.yellow}
+                progressColor={isInPit ? colors.green : colors.yellow}
+                textColor={colors.textPrimary}
+              />
             </View>
           )}
         </View>
@@ -342,6 +513,8 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
 
 export interface DashboardScreenProps {
   readonly launchConfig: SessionLaunchConfig;
+  readonly themeMode?: ThemeMode;
+  readonly onToggleTheme?: () => void;
   readonly onExitSession: () => void;
 }
 
@@ -351,6 +524,8 @@ export interface DashboardScreenProps {
  */
 export const DashboardScreen: React.FC<DashboardScreenProps> = ({
   launchConfig,
+  themeMode = 'dark',
+  onToggleTheme,
   onExitSession,
 }) => {
   useKeepAwake();
@@ -373,6 +548,8 @@ export const DashboardScreen: React.FC<DashboardScreenProps> = ({
       syncStats={session.syncStats}
       currentSpeedMps={session.currentSpeedMps}
       maxLapSpeedMps={session.maxLapSpeedMps}
+      themeMode={themeMode}
+      onToggleTheme={onToggleTheme}
       onPitStopAction={session.handlePitStopAction}
       onAcknowledgeMessage={session.handleAcknowledgeMessage}
       onExitSession={onExitSession}
@@ -383,7 +560,6 @@ export const DashboardScreen: React.FC<DashboardScreenProps> = ({
 const styles = StyleSheet.create({
   root: {
     flex: 1,
-    backgroundColor: RACING_COLORS.background,
     padding: 8,
     gap: 8,
   },
@@ -394,9 +570,6 @@ const styles = StyleSheet.create({
   },
   quadrant: {
     flex: 1,
-    backgroundColor: RACING_COLORS.surface,
-    borderColor: RACING_COLORS.border,
-    borderWidth: 2,
     borderRadius: 12,
     padding: 12,
     justifyContent: 'space-between',
@@ -405,20 +578,23 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
+    gap: 6,
+  },
+  topControls: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
   },
   quadrantLabel: {
-    color: RACING_COLORS.textMuted,
     fontSize: 12,
     fontWeight: '900',
     letterSpacing: 1,
   },
   trackBadge: {
-    color: RACING_COLORS.cyan,
     fontSize: 11,
     fontWeight: '800',
   },
   giantTimer: {
-    color: RACING_COLORS.textPrimary,
     fontSize: 54,
     fontWeight: '900',
     letterSpacing: 1,
@@ -433,7 +609,6 @@ const styles = StyleSheet.create({
     alignItems: 'baseline',
   },
   subLabel: {
-    color: RACING_COLORS.textMuted,
     fontSize: 11,
     fontWeight: '800',
     letterSpacing: 0.6,
@@ -444,7 +619,6 @@ const styles = StyleSheet.create({
   },
   deltaBarTrack: {
     height: 10,
-    backgroundColor: RACING_COLORS.background,
     borderRadius: 5,
     overflow: 'hidden',
   },
@@ -453,17 +627,14 @@ const styles = StyleSheet.create({
     borderRadius: 5,
   },
   exitBtn: {
-    backgroundColor: RACING_COLORS.surfaceElevated,
-    borderColor: RACING_COLORS.borderStrong,
     borderWidth: 1,
     borderRadius: 6,
     paddingHorizontal: 8,
     paddingVertical: 4,
   },
   exitBtnText: {
-    color: RACING_COLORS.textMuted,
     fontSize: 10,
-    fontWeight: '800',
+    fontWeight: '900',
   },
   sectorsRow: {
     flexDirection: 'row',
@@ -471,20 +642,10 @@ const styles = StyleSheet.create({
   },
   sectorCard: {
     flex: 1,
-    backgroundColor: RACING_COLORS.background,
-    borderColor: RACING_COLORS.border,
     borderWidth: 2,
     borderRadius: 8,
     padding: 8,
     alignItems: 'center',
-  },
-  sectorCardPurple: {
-    backgroundColor: RACING_COLORS.purpleBg,
-    borderColor: RACING_COLORS.purple,
-  },
-  sectorCardGreen: {
-    backgroundColor: RACING_COLORS.greenBg,
-    borderColor: RACING_COLORS.green,
   },
   sectorValue: {
     fontSize: 28,
@@ -500,18 +661,14 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   bestLapValue: {
-    color: RACING_COLORS.purple,
     fontSize: 22,
     fontWeight: '900',
   },
   idealLapValue: {
-    color: RACING_COLORS.green,
     fontSize: 22,
     fontWeight: '900',
   },
   lapCounterBadge: {
-    color: RACING_COLORS.textPrimary,
-    backgroundColor: RACING_COLORS.surfaceElevated,
     paddingHorizontal: 10,
     paddingVertical: 3,
     borderRadius: 6,
@@ -525,7 +682,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   paceValue: {
-    color: RACING_COLORS.textPrimary,
     fontSize: 34,
     fontWeight: '900',
   },
@@ -545,11 +701,9 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     alignItems: 'center',
     borderTopWidth: 1,
-    borderTopColor: RACING_COLORS.border,
     paddingTop: 6,
   },
   statusText: {
-    color: RACING_COLORS.textMuted,
     fontSize: 11,
     fontWeight: '700',
   },
@@ -562,19 +716,7 @@ const styles = StyleSheet.create({
     flex: 1,
     justifyContent: 'space-between',
   },
-  modeTagCyan: {
-    backgroundColor: RACING_COLORS.cyanBg,
-    color: RACING_COLORS.cyan,
-    fontSize: 11,
-    fontWeight: '900',
-    paddingHorizontal: 8,
-    paddingVertical: 3,
-    borderRadius: 6,
-    overflow: 'hidden',
-  },
-  modeTagPurple: {
-    backgroundColor: RACING_COLORS.purpleBg,
-    color: RACING_COLORS.purple,
+  modeTag: {
     fontSize: 11,
     fontWeight: '900',
     paddingHorizontal: 8,
@@ -594,26 +736,21 @@ const styles = StyleSheet.create({
     gap: 6,
   },
   giantSpeed: {
-    color: RACING_COLORS.cyan,
     fontSize: 64,
     fontWeight: '900',
   },
   speedUnit: {
-    color: RACING_COLORS.textMuted,
     fontSize: 18,
     fontWeight: '800',
   },
   maxSpeedBox: {
     alignItems: 'flex-end',
-    backgroundColor: RACING_COLORS.background,
-    borderColor: RACING_COLORS.border,
-    borderWidth: 1,
+    borderWidth: 2,
     borderRadius: 8,
     paddingHorizontal: 12,
     paddingVertical: 8,
   },
   maxSpeedValue: {
-    color: RACING_COLORS.textPrimary,
     fontSize: 22,
     fontWeight: '900',
   },
@@ -623,29 +760,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 4,
   },
   stintClock: {
-    color: RACING_COLORS.textPrimary,
     fontSize: 32,
     fontWeight: '900',
-  },
-  pitButton: {
-    borderRadius: 10,
-    paddingVertical: 14,
-    paddingHorizontal: 12,
-    alignItems: 'center',
-    borderWidth: 2,
-  },
-  pitButtonEnter: {
-    backgroundColor: RACING_COLORS.yellowBg,
-    borderColor: RACING_COLORS.yellow,
-  },
-  pitButtonExit: {
-    backgroundColor: RACING_COLORS.greenBg,
-    borderColor: RACING_COLORS.green,
-  },
-  pitButtonText: {
-    color: RACING_COLORS.textPrimary,
-    fontSize: 15,
-    fontWeight: '900',
-    letterSpacing: 0.8,
   },
 });

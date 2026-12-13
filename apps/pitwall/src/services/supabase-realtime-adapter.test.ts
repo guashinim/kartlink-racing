@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import {
   RBC_TRACADO_1,
+  computeStintComparisons,
   getActiveBannerMessage,
   type PitMessage,
 } from '@kartlink/core';
@@ -288,6 +289,12 @@ describe('Integração Ponta a Ponta — Pit Wall ↔ Supabase Realtime ↔ Mobi
     expect(stateAfterLaps.snapshot.timing.theoreticalBestLapMs).toBe(47_200);
     expect(stateAfterLaps.snapshot.pace!.meanLapTimeMs).toBeCloseTo(47_700, 1);
     expect(stateAfterLaps.snapshot.endurance.activeStint?.driver.name).toBe('Samuel');
+
+    const comparisons = computeStintComparisons(stateAfterLaps.snapshot);
+    expect(comparisons).toHaveLength(1);
+    expect(comparisons[0]!.driverName).toBe('Samuel');
+    expect(comparisons[0]!.validLapCount).toBe(2);
+    expect(comparisons[0]!.bestLapMs).toBe(47_200);
 
     // 4. Pit Wall dispara mensagem BOX THIS LAP de 7 segundos
     pitWall.setClockMs(110_000);

@@ -49,10 +49,23 @@ describe('Pit Wall Web Dashboard (apps/pitwall)', () => {
     expect(root.findByProps({ 'data-testid': 'pace-svg-chart' })).toBeDefined();
     expect(root.findByProps({ 'data-testid': 'pace-trend-line' })).toBeDefined();
 
-    // Bloco 3: Painel Endurance ativo mostrando piloto do Stint #2 (Lucas)
+    // Bloco 3: Painel Endurance ativo mostrando piloto do Stint #2 (Lucas) e StintComparisonCard
     expect(root.findByProps({ 'data-testid': 'endurance-control-panel' })).toBeDefined();
     expect(getTextContent(root.findByProps({ 'data-testid': 'endurance-active-driver' }))).toBe(
       'Lucas',
+    );
+    expect(root.findByProps({ 'data-testid': 'stint-comparison-card' })).toBeDefined();
+    expect(getTextContent(root.findByProps({ 'data-testid': 'stint-compare-item-1' }))).toContain(
+      'Samuel',
+    );
+    expect(getTextContent(root.findByProps({ 'data-testid': 'stint-degradation-1' }))).toContain(
+      'DEGRADAÇÃO',
+    );
+    expect(getTextContent(root.findByProps({ 'data-testid': 'stint-compare-item-2' }))).toContain(
+      'Lucas',
+    );
+    expect(getTextContent(root.findByProps({ 'data-testid': 'stint-degradation-2' }))).toContain(
+      'EVOLUÇÃO',
     );
   });
 

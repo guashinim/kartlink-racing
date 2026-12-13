@@ -10,11 +10,13 @@ import {
   type TrackVariant,
 } from '@kartlink/core';
 import { captureCurrentGpsAnchor } from '../services/gps-service';
-import { RACING_COLORS } from '../theme/colors';
+import { getThemeColors, RACING_COLORS, type ThemeMode } from '../theme/colors';
 import type { SessionLaunchConfig } from '../types';
 
 export interface SetupScreenProps {
   readonly onStartSession: (config: SessionLaunchConfig) => void;
+  readonly themeMode?: ThemeMode;
+  readonly onToggleTheme?: () => void;
 }
 
 /**
@@ -23,9 +25,14 @@ export interface SetupScreenProps {
  * - Seleção de variante do RBC Racing + toggle explícito `CLOCKWISE` / `COUNTER_CLOCKWISE`;
  * - Pareamento opcional com Pit Wall (ou modo standalone offline);
  * - Assistente de Calibração Rápida de Pista usando `createGateFromCenterPoint` do `@kartlink/core`;
- * - Botão discreto para rodar a Simulação RBC Racing (3 voltas + mensagens de 7 s).
+ * - Alternância de tema Noturno (`#09090B`) vs. Sol Forte (`#F4F4F5`) e Simulação RBC Racing.
  */
-export const SetupScreen: React.FC<SetupScreenProps> = ({ onStartSession }) => {
+export const SetupScreen: React.FC<SetupScreenProps> = ({
+  onStartSession,
+  themeMode = 'dark',
+  onToggleTheme,
+}) => {
+  const colors = getThemeColors(themeMode);
   const [variants, setVariants] = useState<readonly TrackVariant[]>(RBC_RACING_TRACK.variants);
   const [selectedVariantId, setSelectedVariantId] = useState<string>(
     RBC_RACING_TRACK.variants[0]!.id,
@@ -148,27 +155,62 @@ export const SetupScreen: React.FC<SetupScreenProps> = ({ onStartSession }) => {
 
   return (
     <ScrollView
-      style={styles.root}
+      testID="setup-screen-root"
+      style={[styles.root, { backgroundColor: colors.background }]}
       contentContainerStyle={styles.contentContainer}
       keyboardShouldPersistTaps="handled"
     >
-      <View style={styles.header}>
+      <View style={[styles.header, { borderBottomColor: colors.border }]}>
         <View>
-          <Text style={styles.brandTitle}>KARTLINK RACING</Text>
-          <Text style={styles.brandSubtitle}>Setup Rápido de Pista • RBC Racing & Multi-Traçados</Text>
+          <Text style={[styles.brandTitle, { color: colors.textPrimary }]}>KARTLINK RACING</Text>
+          <Text style={[styles.brandSubtitle, { color: colors.textMuted }]}>
+            Setup Rápido de Pista • RBC Racing &amp; Multi-Traçados
+          </Text>
         </View>
-        <Pressable
-          testID="setup-simulator-button"
-          onPress={() => launch(true)}
-          style={styles.simButton}
-        >
-          <Text style={styles.simButtonText}>Rodar Simulação RBC Racing</Text>
-        </Pressable>
+        <View style={styles.headerActions}>
+          {onToggleTheme ? (
+            <Pressable
+              testID="setup-theme-toggle"
+              onPress={onToggleTheme}
+              style={[
+                styles.themeButton,
+                {
+                  backgroundColor: colors.surfaceElevated,
+                  borderColor: colors.borderStrong,
+                },
+              ]}
+            >
+              <Text style={[styles.themeButtonText, { color: colors.textPrimary }]}>
+                {themeMode === 'dark' ? '☀ SOL FORTE' : '☾ NOTURNO'}
+              </Text>
+            </Pressable>
+          ) : null}
+          <Pressable
+            testID="setup-simulator-button"
+            onPress={() => launch(true)}
+            style={[
+              styles.simButton,
+              {
+                backgroundColor: colors.surfaceElevated,
+                borderColor: colors.borderStrong,
+              },
+            ]}
+          >
+            <Text style={[styles.simButtonText, { color: colors.cyan }]}>
+              Rodar Simulação RBC Racing
+            </Text>
+          </Pressable>
+        </View>
       </View>
 
       <View style={styles.columns}>
         {/* Coluna Esquerda: Modo, Traçado e Sentido */}
-        <View style={styles.card}>
+        <View
+          style={[
+            styles.card,
+            { backgroundColor: colors.surface, borderColor: colors.border },
+          ]}
+        >
           <Text style={styles.sectionLabel}>1. MODO DA SESSÃO</Text>
           <View style={styles.segmentedRow}>
             <Pressable
@@ -228,7 +270,12 @@ export const SetupScreen: React.FC<SetupScreenProps> = ({ onStartSession }) => {
         </View>
 
         {/* Coluna Direita: Piloto, Pareamento, Calibração e Botão Iniciar */}
-        <View style={styles.card}>
+        <View
+          style={[
+            styles.card,
+            { backgroundColor: colors.surface, borderColor: colors.border },
+          ]}
+        >
           <Text style={styles.sectionLabel}>4. PILOTO E CONEXÃO PIT WALL</Text>
           <View style={styles.inputRow}>
             <View style={styles.inputCol}>
@@ -393,6 +440,22 @@ const styles = StyleSheet.create({
     color: RACING_COLORS.textMuted,
     fontSize: 12,
     marginTop: 2,
+  },
+  headerActions: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  themeButton: {
+    borderWidth: 2,
+    borderRadius: 8,
+    paddingHorizontal: 10,
+    paddingVertical: 8,
+  },
+  themeButtonText: {
+    fontSize: 11,
+    fontWeight: '900',
+    letterSpacing: 0.6,
   },
   simButton: {
     backgroundColor: RACING_COLORS.surfaceElevated,

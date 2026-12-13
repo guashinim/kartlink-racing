@@ -26,6 +26,7 @@ export type {
 } from './types';
 
 export {
+  DEFAULT_MIN_CROSSING_SPEED_KMH,
   EARTH_RADIUS_METERS,
   computeGateNormal,
   cross2D,
@@ -89,6 +90,7 @@ export {
   PAIRING_DIGIT_ALPHABET,
   PAIRING_LETTER_ALPHABET,
   SessionManager,
+  computeStintComparisons,
   formatPairingCode,
   generatePairingCode,
   isValidPairingCode,
@@ -105,6 +107,7 @@ export {
   type SessionSnapshot,
   type SessionStatus,
   type SessionStepResult,
+  type StintComparisonMetric,
   type StintRecord,
   type ValidatePairingCodeOptions,
 } from './session';

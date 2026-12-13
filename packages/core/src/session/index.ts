@@ -27,3 +27,8 @@ export {
   type GeneratePairingCodeOptions,
   type ValidatePairingCodeOptions,
 } from './pairing';
+
+export {
+  computeStintComparisons,
+  type StintComparisonMetric,
+} from './stint-analytics';

@@ -164,6 +164,9 @@ export function computeGateNormal(
   };
 }
 
+/** Velocidade mínima padrão (km/h) para considerar um cruzamento de pórtico válido (evita jitter parado no grid/box). */
+export const DEFAULT_MIN_CROSSING_SPEED_KMH = 5;
+
 export interface GateCrossingOptions {
   /** Sentido válido da pista ('normal' ou 'reverse'). Padrão: 'normal'. */
   readonly direction?: TrackDirection;
@@ -174,6 +177,12 @@ export interface GateCrossingOptions {
    * Padrão: 0 (qualquer cruzamento com componente positiva na direção válida).
    */
   readonly minAlignmentCosine?: number;
+  /**
+   * Velocidade mínima em km/h (tanto reportada pelo GPS quanto implícita pelo deslocamento)
+   * para aceitar um cruzamento de pórtico e ignorar jitter de GPS parado no grid/box.
+   * Padrão: 5 km/h. Defina como 0 para desativar.
+   */
+  readonly minCrossingSpeedKmh?: number;
 }
 
 /**
@@ -196,6 +205,7 @@ export function detectGateCrossing(
     direction = 'normal',
     toleranceMeters = 0,
     minAlignmentCosine = 0,
+    minCrossingSpeedKmh = DEFAULT_MIN_CROSSING_SPEED_KMH,
   } = options;
 
   if (!isValidCoordinate(prevSample) || !isValidCoordinate(currSample)) {
@@ -207,12 +217,27 @@ export function detectGateCrossing(
     return null;
   }
 
+  // Rejeita jitter de GPS parado no grid/box quando o receptor informa velocidade Doppler abaixo do mínimo
+  if (
+    minCrossingSpeedKmh > 0 &&
+    currSample.speedMps !== undefined &&
+    Number.isFinite(currSample.speedMps) &&
+    currSample.speedMps * 3.6 < minCrossingSpeedKmh
+  ) {
+    return null;
+  }
+
   const p1 = projectToLocalMeters(prevSample, origin);
   const p2 = projectToLocalMeters(currSample, origin);
   const d: Point2D = { x: p2.x - p1.x, y: p2.y - p1.y };
   const travelDistanceMeters = Math.hypot(d.x, d.y);
 
   if (travelDistanceMeters <= GEOMETRY_EPSILON) {
+    return null;
+  }
+
+  const impliedSpeedMps = travelDistanceMeters / (deltaTimeMs / 1000);
+  if (minCrossingSpeedKmh > 0 && impliedSpeedMps * 3.6 < minCrossingSpeedKmh) {
     return null;
   }
 
@@ -288,7 +313,7 @@ export function detectGateCrossing(
     lat: prevSample.lat + alpha * (currSample.lat - prevSample.lat),
     lon: prevSample.lon + alpha * (currSample.lon - prevSample.lon),
   };
-  const speedMps = travelDistanceMeters / (deltaTimeMs / 1000);
+  const speedMps = impliedSpeedMps;
 
   return {
     gateId: gate.id,

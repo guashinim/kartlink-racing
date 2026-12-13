@@ -2,6 +2,7 @@ import React from 'react';
 import { AlertTriangle, ArrowRightLeft, Clock4, Users, Wrench } from 'lucide-react';
 import type { DriverProfile, SessionSnapshot } from '@kartlink/core';
 import { formatPitDuration, formatStintClock } from '../utils/formatters';
+import { StintComparisonCard } from './StintComparisonCard';
 
 export interface EnduranceControlPanelProps {
   readonly snapshot: SessionSnapshot;
@@ -198,6 +199,9 @@ export const EnduranceControlPanel: React.FC<EnduranceControlPanelProps> = ({
           ))}
         </div>
       ) : null}
+
+      {/* Comparativo de Stints e Degradação */}
+      <StintComparisonCard snapshot={snapshot} />
 
       {/* Histórico de Paradas no Box */}
       <div className="border-t border-zinc-800/80 pt-2.5">
