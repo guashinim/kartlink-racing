@@ -3,6 +3,7 @@ import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-
 import {
   RBC_RACING_TRACK,
   createGateFromCenterPoint,
+  formatPairingCode,
   type CalibratedGate,
   type SessionDirection,
   type SessionMode,
@@ -298,8 +299,8 @@ export const SetupScreen: React.FC<SetupScreenProps> = ({ onStartSession }) => {
             <TextInput
               testID="input-pairing-code"
               value={pairingCode}
-              onChangeText={setPairingCode}
-              placeholder="Código curto (ex.: RBC-4829)"
+              onChangeText={(text) => setPairingCode(formatPairingCode(text))}
+              placeholder="Código curto (ex.: RBC-428)"
               placeholderTextColor={RACING_COLORS.textMuted}
               autoCapitalize="characters"
               style={[styles.input, { marginTop: 8 }]}

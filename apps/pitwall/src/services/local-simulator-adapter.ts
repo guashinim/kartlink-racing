@@ -3,6 +3,8 @@ import {
   SessionManager,
   acknowledgePitMessage,
   createPitMessage,
+  formatPairingCode,
+  generatePairingCode,
   resolveTrackSessionConfig,
   unprojectFromLocalMeters,
   type DriverProfile,
@@ -16,6 +18,7 @@ import {
 } from '@kartlink/core';
 import type {
   PitWallConnectOptions,
+  PitWallCreateSessionOptions,
   PitWallDataAdapter,
   PitWallState,
   SendPitMessageInput,
@@ -150,8 +153,24 @@ export class LocalSimulatorAdapter implements PitWallDataAdapter {
     };
   }
 
+  public async createSession(options: PitWallCreateSessionOptions): Promise<string> {
+    const code = options.pairingCode
+      ? formatPairingCode(options.pairingCode)
+      : generatePairingCode({ prefix: 'RBC' });
+
+    await this.connect({
+      pairingCode: code,
+      mode: options.mode,
+      variant: options.variant,
+      direction: options.direction,
+      targetStintMinutes: options.targetStintMinutes,
+    });
+
+    return code;
+  }
+
   public async connect(options: PitWallConnectOptions): Promise<void> {
-    this.pairingCode = options.pairingCode.trim().toUpperCase() || 'RBC-402';
+    this.pairingCode = formatPairingCode(options.pairingCode) || 'RBC-402';
     if (options.mode) this.mode = options.mode;
     if (options.variant) this.variant = options.variant;
     if (options.direction) this.direction = options.direction;

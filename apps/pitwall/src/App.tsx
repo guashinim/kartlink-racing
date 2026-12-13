@@ -61,6 +61,34 @@ export const App: React.FC<PitWallAppProps> = ({ adapter: injectedAdapter }) => 
     });
   };
 
+  const handleCreateNewSession = () => {
+    if (hasSupabaseEnvConfig()) {
+      const supaAdapter = new SupabaseRealtimeAdapter(
+        import.meta.env.VITE_SUPABASE_URL as string,
+        import.meta.env.VITE_SUPABASE_ANON_KEY as string,
+      );
+      unsubscribeRef.current?.();
+      adapterRef.current?.disconnect();
+      adapterRef.current = supaAdapter;
+      unsubscribeRef.current = supaAdapter.subscribe((nextState) => setState(nextState));
+      setState(supaAdapter.getState());
+      void supaAdapter.createSession({
+        mode: state.mode,
+        variant: state.variant,
+        direction: state.direction,
+        targetStintMinutes: state.targetStintMinutes,
+      });
+      return;
+    }
+
+    void adapterRef.current?.createSession({
+      mode: state.mode,
+      variant: state.variant,
+      direction: state.direction,
+      targetStintMinutes: state.targetStintMinutes,
+    });
+  };
+
   const handleConnectByCode = (code: string) => {
     if (hasSupabaseEnvConfig()) {
       const supaAdapter = new SupabaseRealtimeAdapter(
@@ -113,6 +141,7 @@ export const App: React.FC<PitWallAppProps> = ({ adapter: injectedAdapter }) => 
         variant={state.variant}
         direction={state.direction}
         elapsedSessionMs={state.snapshot.elapsedSessionMs}
+        onCreateNewSession={handleCreateNewSession}
         onConnectByCode={handleConnectByCode}
         onStartSimulatedSession={handleStartSimulated}
         onChangeVariant={(variant) => adapterRef.current?.setTrackAndDirection(variant, state.direction)}

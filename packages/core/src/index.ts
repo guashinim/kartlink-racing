@@ -86,11 +86,17 @@ export {
 
 // Fase 2 — Gestão de Sessão / Endurance, Rádio Pit Wall 7s e Fila Offline-First
 export {
+  PAIRING_DIGIT_ALPHABET,
+  PAIRING_LETTER_ALPHABET,
   SessionManager,
+  formatPairingCode,
+  generatePairingCode,
+  isValidPairingCode,
   type DriverProfile,
   type EnduranceConfig,
   type EnduranceStateSnapshot,
   type ExitPitOptions,
+  type GeneratePairingCodeOptions,
   type PitStopRecord,
   type SessionConfig,
   type SessionEvent,
@@ -100,6 +106,7 @@ export {
   type SessionStatus,
   type SessionStepResult,
   type StintRecord,
+  type ValidatePairingCodeOptions,
 } from './session';
 
 export {

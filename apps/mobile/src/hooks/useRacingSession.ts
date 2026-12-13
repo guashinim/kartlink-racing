@@ -16,6 +16,10 @@ import {
 } from '@kartlink/core';
 import { subscribeHighPrecisionGps, type GpsSubscription } from '../services/gps-service';
 import { triggerLapCrossingHaptic, triggerPitMessageHaptic } from '../services/haptics-service';
+import {
+  SupabaseTelemetryBridge,
+  hasMobileSupabaseConfig,
+} from '../services/SupabaseTelemetryBridge';
 import { DebugGpsSimulator } from '../simulator/debug-gps-simulator';
 import { SqliteTelemetryStorageAdapter } from '../storage/sqlite-storage-adapter';
 import type { GpsSignalStatus, SessionLaunchConfig } from '../types';
@@ -64,10 +68,16 @@ export function useRacingSession(launchConfig: SessionLaunchConfig): UseRacingSe
 
   const sessionManagerRef = useRef<SessionManager | null>(null);
   const storageRef = useRef<SqliteTelemetryStorageAdapter | null>(null);
+  const bridgeRef = useRef<SupabaseTelemetryBridge | null>(null);
   const syncQueueRef = useRef<SyncQueueManager | null>(null);
   const eventSeqRef = useRef(0);
   const lastSampleTimestampsRef = useRef<number[]>([]);
   const nextDriverToggleRef = useRef(false);
+
+  const shouldUseSupabase =
+    !launchConfig.isStandaloneOffline &&
+    Boolean(launchConfig.pairingCode) &&
+    hasMobileSupabaseConfig();
 
   if (sessionManagerRef.current === null) {
     const initialTimeMs = launchConfig.useSimulator ? 1_000 : Date.now();
@@ -93,10 +103,13 @@ export function useRacingSession(launchConfig: SessionLaunchConfig): UseRacingSe
   if (storageRef.current === null) {
     storageRef.current = new SqliteTelemetryStorageAdapter();
   }
+  if (bridgeRef.current === null && shouldUseSupabase) {
+    bridgeRef.current = new SupabaseTelemetryBridge();
+  }
   if (syncQueueRef.current === null) {
     syncQueueRef.current = new SyncQueueManager({
       storage: storageRef.current,
-      transport: STANDALONE_NOOP_TRANSPORT,
+      transport: bridgeRef.current ?? STANDALONE_NOOP_TRANSPORT,
     });
   }
 
@@ -124,7 +137,13 @@ export function useRacingSession(launchConfig: SessionLaunchConfig): UseRacingSe
 
   const enqueueOfflineEvent = useCallback(
     async (
-      type: 'SESSION_STARTED' | 'STINT_STARTED' | 'STINT_ENDED' | 'LAP_RECORDED' | 'PIT_MESSAGE_ACKED',
+      type:
+        | 'SESSION_STARTED'
+        | 'STINT_STARTED'
+        | 'STINT_ENDED'
+        | 'SECTOR_SPLIT_RECORDED'
+        | 'LAP_RECORDED'
+        | 'PIT_MESSAGE_ACKED',
       payload: unknown,
       createdAtMs: number,
     ) => {
@@ -190,6 +209,19 @@ export function useRacingSession(launchConfig: SessionLaunchConfig): UseRacingSe
           void enqueueOfflineEvent('LAP_RECORDED', event.lap, event.lap.endTimestampMs);
         } else if (
           event.type === 'TIMING_EVENT' &&
+          event.timingEvent.type === 'SECTOR_1_COMPLETED'
+        ) {
+          void enqueueOfflineEvent(
+            'SECTOR_SPLIT_RECORDED',
+            {
+              lapNumber: event.timingEvent.lapNumber,
+              sector1Ms: event.timingEvent.sector1Ms,
+              timestampMs: event.timingEvent.timestampMs,
+            },
+            event.timingEvent.timestampMs,
+          );
+        } else if (
+          event.type === 'TIMING_EVENT' &&
           event.timingEvent.type === 'LAP_STARTED'
         ) {
           void triggerLapCrossingHaptic();
@@ -204,6 +236,62 @@ export function useRacingSession(launchConfig: SessionLaunchConfig): UseRacingSe
     },
     [enqueueOfflineEvent, launchConfig.sessionId],
   );
+
+  // Conecta Supabase Realtime (pareamento + worker de drenagem + rádio 7s) quando configurado
+  useEffect(() => {
+    const bridge = bridgeRef.current;
+    const queue = syncQueueRef.current;
+    if (!shouldUseSupabase || !bridge || !queue || !launchConfig.pairingCode) {
+      return;
+    }
+
+    let cancelled = false;
+    let unsubscribeRadio: (() => void) | null = null;
+    const worker = bridge.startBackgroundSyncWorker(queue, {
+      intervalMs: 3_000,
+      onStatsUpdated: (stats) => {
+        if (!cancelled) setSyncStats(stats);
+      },
+    });
+
+    void bridge
+      .joinOrCreateSession({
+        pairingCode: launchConfig.pairingCode,
+        mode: launchConfig.mode,
+        direction: launchConfig.direction,
+        ...(launchConfig.mode === 'ENDURANCE'
+          ? {
+              targetRaceDurationMs: launchConfig.totalRaceMinutes * 60_000,
+              targetStintDurationMs: launchConfig.targetStintMinutes * 60_000,
+            }
+          : {}),
+      })
+      .then((joined) => {
+        if (cancelled) return;
+        unsubscribeRadio = bridge.subscribePitMessages(joined.sessionId, (incoming) => {
+          setMessages((prev) => [incoming, ...prev.filter((m) => m.id !== incoming.id)]);
+          void triggerPitMessageHaptic(incoming.priority);
+        });
+        void worker.triggerNow();
+      })
+      .catch(() => {
+        // Offline-first: falha de pareamento inicial mantém tudo gravando no SQLite local
+      });
+
+    return () => {
+      cancelled = true;
+      worker.stop();
+      unsubscribeRadio?.();
+      bridge.dispose();
+    };
+  }, [
+    launchConfig.direction,
+    launchConfig.mode,
+    launchConfig.pairingCode,
+    launchConfig.targetStintMinutes,
+    launchConfig.totalRaceMinutes,
+    shouldUseSupabase,
+  ]);
 
   // Grava evento inicial da sessão na fila offline
   useEffect(() => {

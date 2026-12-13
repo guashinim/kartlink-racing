@@ -17,3 +17,13 @@ export {
   type ExitPitOptions,
   type SessionStepResult,
 } from './session-manager';
+
+export {
+  PAIRING_DIGIT_ALPHABET,
+  PAIRING_LETTER_ALPHABET,
+  formatPairingCode,
+  generatePairingCode,
+  isValidPairingCode,
+  type GeneratePairingCodeOptions,
+  type ValidatePairingCodeOptions,
+} from './pairing';

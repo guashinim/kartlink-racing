@@ -1,7 +1,8 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   Flag,
   Play,
+  PlusCircle,
   Radio,
   RotateCcw,
   RotateCw,
@@ -11,6 +12,7 @@ import {
 } from 'lucide-react';
 import {
   RBC_RACING_TRACK,
+  formatPairingCode,
   type SessionDirection,
   type SessionMode,
   type TrackVariant,
@@ -25,6 +27,7 @@ export interface SessionConnectBarProps {
   readonly variant: TrackVariant;
   readonly direction: SessionDirection;
   readonly elapsedSessionMs: number;
+  readonly onCreateNewSession: () => void;
   readonly onConnectByCode: (code: string) => void;
   readonly onStartSimulatedSession: () => void;
   readonly onChangeVariant: (variant: TrackVariant) => void;
@@ -39,6 +42,7 @@ export const SessionConnectBar: React.FC<SessionConnectBarProps> = ({
   variant,
   direction,
   elapsedSessionMs,
+  onCreateNewSession,
   onConnectByCode,
   onStartSimulatedSession,
   onChangeVariant,
@@ -47,10 +51,16 @@ export const SessionConnectBar: React.FC<SessionConnectBarProps> = ({
 }) => {
   const [codeInput, setCodeInput] = useState(pairingCode);
 
+  useEffect(() => {
+    setCodeInput(pairingCode);
+  }, [pairingCode]);
+
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    if (codeInput.trim()) {
-      onConnectByCode(codeInput.trim().toUpperCase());
+    const formatted = formatPairingCode(codeInput);
+    if (formatted) {
+      setCodeInput(formatted);
+      onConnectByCode(formatted);
     }
   };
 
@@ -97,11 +107,11 @@ export const SessionConnectBar: React.FC<SessionConnectBarProps> = ({
               data-testid="pairing-code-input"
               type="text"
               value={codeInput}
-              onChange={(e) => setCodeInput(e.target.value.toUpperCase())}
-              placeholder="Ex.: RBC-402"
-              maxLength={12}
+              onChange={(e) => setCodeInput(formatPairingCode(e.target.value))}
+              placeholder="Ex.: RBC-428"
+              maxLength={7}
               aria-label="Código da sessão"
-              className="font-mono-tabular w-28 rounded-lg border border-zinc-700 bg-[#121216] px-2.5 py-1.5 text-xs font-bold tracking-wider text-zinc-100 placeholder:text-zinc-500 focus:border-emerald-500 focus:outline-none"
+              className="font-mono-tabular w-24 rounded-lg border border-zinc-700 bg-[#121216] px-2.5 py-1.5 text-xs font-black tracking-wider text-emerald-300 placeholder:text-zinc-500 focus:border-emerald-500 focus:outline-none"
             />
             <button
               type="submit"
@@ -112,13 +122,23 @@ export const SessionConnectBar: React.FC<SessionConnectBarProps> = ({
           </form>
 
           <button
+            data-testid="create-session-btn"
+            type="button"
+            onClick={onCreateNewSession}
+            className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-500/50 bg-emerald-500/15 px-3 py-1.5 text-xs font-bold text-emerald-300 transition hover:bg-emerald-500/25"
+          >
+            <PlusCircle className="h-3.5 w-3.5" />
+            Nova Sessão (Gerar Código)
+          </button>
+
+          <button
             data-testid="start-simulator-btn"
             type="button"
             onClick={onStartSimulatedSession}
             className="inline-flex items-center gap-1.5 rounded-lg border border-cyan-500/40 bg-cyan-500/10 px-3 py-1.5 text-xs font-bold text-cyan-300 transition hover:bg-cyan-500/20"
           >
             <Play className="h-3.5 w-3.5" />
-            Iniciar Sessão Simulada (RBC Racing)
+            Simular RBC
           </button>
         </div>
 

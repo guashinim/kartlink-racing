@@ -42,6 +42,15 @@ export interface PitWallConnectOptions {
   readonly targetStintMinutes?: number;
 }
 
+export interface PitWallCreateSessionOptions {
+  readonly pairingCode?: string;
+  readonly mode: SessionMode;
+  readonly variant: TrackVariant;
+  readonly direction: SessionDirection;
+  readonly targetStintMinutes: number;
+  readonly teamName?: string;
+}
+
 /**
  * Contrato desacoplado de dados do Pit Wall — permite alternar perfeitamente entre
  * `SupabaseRealtimeAdapter` (produção com `.env`) e `LocalSimulatorAdapter` (demo local).
@@ -50,6 +59,7 @@ export interface PitWallDataAdapter {
   readonly kind: 'supabase' | 'local-simulator';
   getState(): PitWallState;
   subscribe(listener: (state: PitWallState) => void): () => void;
+  createSession(options: PitWallCreateSessionOptions): Promise<string>;
   connect(options: PitWallConnectOptions): Promise<void>;
   disconnect(): void;
   sendPitMessage(input: SendPitMessageInput): Promise<PitMessage>;
