@@ -1,0 +1,116 @@
+# KartLink Racing — Arquitetura e Memória do Projeto
+
+## 1. Visão Geral
+
+O **KartLink Racing** é uma plataforma gratuita e open-source de telemetria GPS, cronometragem por 2 setores, gestão de corridas de *endurance* e comunicação equipe–piloto, projetada especificamente para o kartismo competitivo amador.
+
+- **Pista de referência inicial:** Kartódromo **RBC Racing** (Vespasiano/MG), com suporte arquitetural desde o primeiro dia para múltiplos traçados e ambos os sentidos (**normal** e **invertido**).
+- **Princípio central de engenharia:** Toda a matemática de telemetria, geometria GPS, máquina de estados de cronometragem e estatística de *pace* vive em um núcleo puro (`packages/core`), **100% desacoplado de frameworks de interface** (React Native, React, Vite ou bancos de dados). Isso garante testabilidade determinística, reuso idêntico no celular do piloto e no painel do *pitwall*, e manutenção previsível.
+
+---
+
+## 2. Estrutura do Monorepositório
+
+```text
+kartlink-racing/
+├── docs/
+│   └── ARCHITECTURE.md          # Memória permanente, decisões técnicas e roadmap (Fases 0–7)
+├── packages/
+│   └── core/                    # Motor matemático e lógico puro em TypeScript (@kartlink/core)
+│       ├── src/
+│       │   ├── types.ts         # Contratos de dados (TrackLayout, GpsSample, LapRecord, etc.)
+│       │   ├── geometry.ts      # Projeção tangente local (ENU), interseção de segmentos e direção
+│       │   ├── timingEngine.ts  # Máquina de estados de voltas, S1/S2, deltas e volta teórica ideal
+│       │   ├── paceEstimator.ts # Estatística de ritmo, regressão linear e projeção de endurance
+│       │   ├── tracks/          # Presets de pistas (ex.: RBC Racing e utilitários de traçado)
+│       │   └── index.ts         # Ponto de entrada público do pacote
+│       ├── package.json
+│       ├── tsconfig.json
+│       ├── tsconfig.build.json
+│       └── vitest.config.ts
+├── apps/                        # (Futuro — Fases 3 e 4)
+│   ├── mobile/                  # App do piloto (React Native / Expo, foco Android)
+│   └── pitwall/                 # Painel web da equipe (React + Vite)
+├── package.json                 # Configuração raiz com npm workspaces
+├── tsconfig.base.json           # Regras estritas compartilhadas de TypeScript
+└── tsconfig.json                # Referências de projeto do monorepositório
+```
+
+> **Nota sobre Workspaces:** Na Fase 0, o `package.json` raiz registra `"workspaces": ["packages/*"]`. Quando a Fase 3 criar `apps/mobile`, adicionaremos `"apps/*"` ao array `workspaces`.
+
+---
+
+## 3. Fundamentos Matemáticos do `@kartlink/core`
+
+### 3.1 Projeção Plana Local (ENU — East-North-Up)
+Em um kartódromo (~1 km de extensão), trabalhar diretamente em graus de latitude/longitude distorce distâncias e ângulos porque $1^\circ$ de longitude encolhe por $\cos(\text{lat})$.  
+Por isso, o motor projeta as coordenadas WGS84 $(\phi, \lambda)$ para um plano cartesiano local em metros $(x, y)$ centrado na origem da pista $(\phi_0, \lambda_0)$:
+
+$$x = R_{\oplus} \cdot (\lambda - \lambda_0) \cdot \cos(\phi_0), \qquad y = R_{\oplus} \cdot (\phi - \phi_0)$$
+
+Com $R_{\oplus} = 6\,371\,000\text{ m}$, o erro de projeção em um raio de 1 km é sub-milimétrico e toda a geometria de pórticos vira álgebra vetorial 2D exata.
+
+### 3.2 Detecção de Cruzamento de Linha com Interpolação Sub-amostra
+Receptores GPS de celular (1 Hz) ou GPS Bluetooth externos (5–10 Hz) fornecem amostras discretas $P_1 = (x_1, y_1, t_1)$ e $P_2 = (x_2, y_2, t_2)$. A $72\text{ km/h}$ ($20\text{ m/s}$), uma taxa de 1 Hz gera erro de até $\pm 500\text{ ms}$ se usarmos apenas o ponto mais próximo.
+
+Para eliminar esse erro discreto, modelamos o pórtico como um segmento orientado $\overline{AB}$ com um vetor normal unitário $\hat{n}$ apontando no sentido válido de passagem:
+
+1. Resolvemos a interseção vetorial entre a trajetória $P(\alpha) = P_1 + \alpha\,\vec{d}$ ($\vec{d} = P_2 - P_1$) e o segmento do pórtico $Q(\beta) = A + \beta\,\vec{g}$ ($\vec{g} = B - A$):
+   $$\alpha = \frac{(A - P_1) \times \vec{g}}{\vec{d} \times \vec{g}}, \qquad \beta = \frac{(A - P_1) \times \vec{d}}{\vec{d} \times \vec{g}}$$
+2. Um cruzamento válido ocorre quando:
+   - $\vec{d} \times \vec{g} \neq 0$ (não paralelos);
+   - $\alpha \in [0, 1]$ e $\beta \in [0, 1]$ (interseção dentro de ambos os segmentos);
+   - $\vec{d} \cdot \hat{n} > 0$ (passagem no sentido correto do traçado, normal ou invertido).
+3. O instante exato da passagem é obtido por interpolação linear com precisão de milissegundos:
+   $$t_{\text{cruzamento}} = t_1 + \alpha (t_2 - t_1)$$
+
+Quando um traçado opera no **sentido invertido**, o vetor normal $\hat{n}$ do pórtico é invertido (e os setores S1/S2 continuam sendo divididos entre a linha de largada/chegada e o ponto intermediário na ordem natural da direção invertida).
+
+### 3.3 Máquina de Estados de Volta e 2 Setores (S1 / S2)
+Cada pista define dois pórticos:
+- **Linha de Largada/Chegada (`startFinishLine`)**
+- **Linha de Setor (`sectorSplitLine`)**
+
+Estados principais:
+- `WAITING_START`: aguardando a primeira passagem pela linha de largada/chegada para armar o cronômetro (volta de saída dos boxes / *out-lap*).
+- `IN_SECTOR_1`: piloto cruzou a largada/chegada e percorre o Setor 1 em direção ao pórtico intermediário.
+- `IN_SECTOR_2`: piloto cruzou o pórtico intermediário (S1 fechado e registrado) e percorre o Setor 2 de volta à linha de chegada.
+
+Métricas mantidas em tempo real:
+- Tempo de **S1**, **S2** e **Volta Total** ($T_{\text{volta}} = T_{S1} + T_{S2}$);
+- **Melhor volta** (`bestLapMs`), **melhor S1** (`bestSector1Ms`) e **melhor S2** (`bestSector2Ms`);
+- **Volta Teórica Ideal** (`theoreticalBestLapMs = bestSector1Ms + bestSector2Ms`);
+- **Delta** da última volta e dos setores em relação às melhores marcas;
+- Filtro de tempo mínimo de volta/setor (*debounce*) para evitar disparos duplicados por ruído GPS próximo ao pórtico.
+
+### 3.4 Modelo Estatístico de Pace e Endurance
+Sobre uma janela móvel das últimas $N$ voltas válidas (com filtro opcional de *outliers*, como voltas de pit-stop ou bandeira amarela):
+- **Média aritmética** ($\bar{t}$) e **desvio padrão amostral** ($s$) — mede a consistência do piloto;
+- **Regressão linear por mínimos quadrados ordinários (OLS)** do tempo de volta $t_i$ em função do índice da volta $i$:
+  $$t_i = a + b \cdot i$$
+  onde a inclinação $b$ ($\text{ms/volta}$) indica se o piloto está melhorando ($b < 0$), estável ($b \approx 0$) ou sofrendo desgaste/queda de ritmo ($b > 0$);
+- **Projeção de Endurance:** dado o tempo restante de corrida ou stint (`remainingDurationMs`), estima quantas voltas ainda serão completadas e o tempo projetado para atingir uma meta de voltas.
+
+---
+
+## 4. Roadmap Completo (Fases 0 a 7)
+
+| Fase | Nome | Escopo Principal | Status |
+| :--- | :--- | :--- | :--- |
+| **Fase 0** | Fundação do Monorepositório e Git | `npm workspaces`, TypeScript estrito, Vitest, `docs/ARCHITECTURE.md`, `.gitignore`, commit inicial. | **Concluída** |
+| **Fase 1** | Motor GPS, Cronometragem e Pace (`packages/core`) | Geometria ENU, interseção orientada com interpolação $\alpha \in [0, 1]$, máquina de estados 2 setores (normal/invertido), estimador estatístico de pace/endurance e suíte completa de testes unitários. | **Em andamento** |
+| **Fase 2** | Catálogo de Pistas e Simulador de Replay | Calibração fina das coordenadas reais dos traçados do RBC Racing, importador/replay de arquivos GPX/CSV gravados em pista e filtro de qualidade GPS (HDOP/precisão/velocidade). | Planejada |
+| **Fase 3** | App do Piloto (`apps/mobile`) | React Native + Expo (foco Android), interface de alto contraste em **4 quadrantes** (tempo atual/última volta, delta/melhor, setores S1/S2, stint/pace), overlay de mensagens da equipe com exibição temporária de **7 segundos** e suporte a GPS interno/Bluetooth externo (5–10 Hz). | Planejada |
+| **Fase 4** | Painel da Equipe (`apps/pitwall`) | Aplicação web React + Vite para o muro/box: telemetria ao vivo, tabela de voltas/setores, gráfico de tendência de pace, gestão de janela de stints/troca de pilotos e envio de mensagens rápidas para o piloto. | Planejada |
+| **Fase 5** | Camada de Comunicação em Tempo Real e Offline-First | Protocolo leve de sincronização (WebSockets / Supabase Realtime ou servidor leve), tolerância a queda de 4G/5G na pista com fila local e sincronização automática ao reconectar. | Planejada |
+| **Fase 6** | Estratégia de Endurance e Análise Pós-Sessão | Planejador de stints (tempo mínimo/máximo por piloto, paradas obrigatórias), comparação volta-a-volta, exportação CSV/JSON e relatório estatístico da corrida. | Planejada |
+| **Fase 7** | Validação em Pista (RBC Racing) e Lançamento Open-Source | Testes reais no Kartódromo RBC Racing, calibração contra cronometragem oficial (transponder/MyLaps), CI/CD (GitHub Actions), licença open-source e guia de contribuição. | Planejada |
+
+---
+
+## 5. Convenções de Engenharia
+
+1. **Funções puras e determinísticas no `core`:** Nunca depender de `Date.now()` ou `Math.random()` dentro do motor; timestamps sempre entram explicitamente nos eventos (`GpsSample.timestampMs`), tornando qualquer sessão 100% reproduzível.
+2. **Unidades explícitas nos nomes:** Todos os tempos usam sufixo `Ms` (milissegundos), distâncias em metros (`Meters`), velocidades em `Mps` (metros por segundo) ou `Kmh`.
+3. **Testes como especificação:** Toda regra matemática ou transição de estado no `packages/core` deve ter cobertura por testes automatizados no Vitest antes do commit.
+4. **Commits atômicos e organizados:** Histórico Git limpo seguindo o padrão *Conventional Commits* (`chore:`, `feat:`, `fix:`, `test:`, `docs:`).
